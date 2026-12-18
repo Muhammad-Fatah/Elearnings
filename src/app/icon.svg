@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="elearnings-bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#1E3A8A"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#elearnings-bg)"/>
+  <path d="M22 16H47L44 23H26V41H47L44 48H22C19.79 48 18 46.21 18 44V20C18 17.79 19.79 16 22 16Z" fill="#FFFFFF"/>
+  <path d="M29 28.5H44L41 35.5H29C28.45 35.5 28 35.05 28 34.5V29.5C28 28.95 28.45 28.5 29 28.5Z" fill="#38BDF8"/>
+</svg>
