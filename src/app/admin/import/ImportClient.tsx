@@ -266,7 +266,14 @@ export default function ImportClient() {
         );
 
         results.push(batchResult);
+
+        if (i < totalBatches - 1) {
+          setProgressMessage(`Jeda aman 4 detik sebelum bagian ${i + 2}/${totalBatches}...`);
+          await new Promise((resolve) => setTimeout(resolve, 4000));
+        }
       }
+
+      
 
       // 3. Gabungkan seluruh hasil batch menjadi 1 paket utuh di Editor
       const first = results[0];
