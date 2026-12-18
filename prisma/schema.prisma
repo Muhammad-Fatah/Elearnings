@@ -1,0 +1,70 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  exams        Exam[]
+  createdAt    DateTime @default(now())
+}
+
+model Exam {
+  id              String     @id @default(cuid())
+  code            String     @unique
+  title           String
+  subject         String
+  level           String
+  durationMinutes Int        @default(60)
+  passingGrade    Int        @default(75)
+  allowShuffle    Boolean    @default(true)
+  showDiscussion  Boolean    @default(true)
+  mode            String     @default("PRACTICE") // PRACTICE | EXAM
+  status          String     @default("PUBLISHED") // DRAFT | PUBLISHED | CLOSED
+  isActive        Boolean    @default(true)
+  authorId        String
+  author          User       @relation(fields: [authorId], references: [id])
+  questions       Question[]
+  attempts        Attempt[]
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @default(now()) @updatedAt
+}
+
+model Question {
+  id            String  @id @default(cuid())
+  examId        String
+  exam          Exam    @relation(fields: [examId], references: [id], onDelete: Cascade)
+  order         Int
+  questionType  String  @default("SINGLE_CHOICE") // SINGLE_CHOICE | MULTIPLE_CHOICE | TRUE_FALSE
+  topic         String  @default("Umum")
+  text          String
+  imageUrl      String?
+  imagesJson    String?
+  needsImage    Boolean @default(false)
+  imageHint     String?
+  optionsJson   String
+  answerIndex   Int     @default(0)
+  answerKeyJson String?
+  explanation   String?
+}
+
+model Attempt {
+  id             String    @id @default(cuid())
+  examId         String
+  exam           Exam      @relation(fields: [examId], references: [id], onDelete: Cascade)
+  studentName    String
+  participantNo  String
+  answersJson    String    @default("{}")
+  score          Int?
+  correctCount   Int?
+  tabSwitchCount Int       @default(0)
+  startedAt      DateTime  @default(now())
+  submittedAt    DateTime?
+}
