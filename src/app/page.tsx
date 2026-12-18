@@ -3,25 +3,8 @@ import type { Metadata } from "next";
 import HomeJoinForm from "@/components/HomeJoinForm";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://elearnings.muhammadfatah.my.id"),
-  title: {
-    default: "Elearnings",
-    template: "%s | Elearnings",
-  },
-  description:
-    "Platform ujian dan evaluasi belajar daring berbasis Computer-Based Test (CBT).",
-  openGraph: {
-    title: "Elearnings",
-    description:
-      "Masuk ke ruang ujian daring menggunakan kode ruang dari pengajar.",
-    siteName: "Elearnings",
-    locale: "id_ID",
-    type: "website",
-  },
-  robots: {
-    index: false,
-    follow: false,
-  },
+  title: "Masuk Ruang Ujian",
+  description: "Masuk ke ruang ujian Elearnings menggunakan kode ruang dari pengajar.",
 };
 
 export default function HomePage() {

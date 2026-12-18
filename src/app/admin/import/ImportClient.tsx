@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import { examImportSchema, type ExamImportPayload } from "@/lib/exam-schema";
+import { splitPdfIfNeeded } from "@/lib/pdf-chunker";
 import ExamEditor, { type ImageMetaItem } from "@/components/admin/ExamEditor";
+
+const MAX_PAGES_PER_BATCH = 15;
 
 const EXTRACT_STAGES = [
   { label: "Siapkan File", min: 1, done: 15 },
@@ -17,6 +20,19 @@ type UploadItem = {
   id: string;
   file: File;
   role: "soal" | "kunci";
+};
+
+type ExtractBatch = {
+  label: string;
+  items: { file: File; role: "soal" | "kunci" }[];
+};
+
+type BatchResult = {
+  data: ExamImportPayload;
+  pageImages: string[];
+  imageMeta: ImageMetaItem[];
+  draftExamId: string | null;
+  draftCode: string;
 };
 
 type StreamEvent =
@@ -88,6 +104,90 @@ export default function ImportClient() {
     setUploadItems((prev) => prev.filter((_, i) => i !== index));
   }
 
+  async function runSingleBatch(
+    batch: ExtractBatch,
+    createDraft: boolean,
+    onProgress: (percent: number, message: string) => void
+  ): Promise<BatchResult> {
+    const formData = new FormData();
+    batch.items.forEach((item) => formData.append("files", item.file));
+    formData.append(
+      "fileRoles",
+      JSON.stringify(batch.items.map((i) => i.role))
+    );
+    formData.append("autoCrop", String(autoCrop));
+    formData.append("createDraft", String(createDraft));
+    if (note.trim()) formData.append("note", note.trim());
+
+    const res = await fetch("/api/admin/extract", {
+      method: "POST",
+      body: formData,
+    });
+
+    const contentType = res.headers.get("content-type") || "";
+    if (!res.ok || !contentType.includes("application/x-ndjson")) {
+      const data = await res.json().catch(() => ({}));
+      const list = [data.error || "Gagal memproses file."];
+      if (Array.isArray(data.details)) list.push(...data.details);
+      throw list;
+    }
+
+    const reader = res.body?.getReader();
+    if (!reader) {
+      throw ["Browser tidak mendukung pembacaan progres secara langsung."];
+    }
+
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let result: BatchResult | null = null;
+    let streamErrors: string[] | null = null;
+
+    const handleLine = (line: string) => {
+      const trimmed = line.trim();
+      if (!trimmed) return;
+      let event: StreamEvent;
+      try {
+        event = JSON.parse(trimmed) as StreamEvent;
+      } catch {
+        return;
+      }
+
+      if (event.type === "progress") {
+        const pct = Math.max(0, Math.min(100, Number(event.percent ?? 0)));
+        onProgress(pct, event.message || "Memproses...");
+      } else if (event.type === "done" && event.data) {
+        result = {
+          data: event.data,
+          pageImages: Array.isArray(event.pageImages) ? event.pageImages : [],
+          imageMeta: Array.isArray(event.imageMeta) ? event.imageMeta : [],
+          draftExamId: event.draftExamId ?? null,
+          draftCode: event.draftCode ?? "",
+        };
+      } else if (event.type === "error") {
+        const list = [event.error || "Gagal memproses file."];
+        if (Array.isArray(event.details)) list.push(...event.details);
+        streamErrors = list;
+      }
+    };
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const line of lines) handleLine(line);
+    }
+
+    if (buffer.trim()) handleLine(buffer);
+
+    if (streamErrors) throw streamErrors;
+    if (!result) {
+      throw ["Koneksi terputus sebelum proses selesai. Coba ulangi unggahan."];
+    }
+    return result;
+  }
+
   async function handleAutoExtract() {
     if (uploadItems.length === 0) {
       setParseErrors([
@@ -98,97 +198,102 @@ export default function ImportClient() {
 
     setExtracting(true);
     setProgressPercent(2);
-    setProgressMessage("Mengunggah file ke server...");
+    setProgressMessage("Memeriksa jumlah halaman dokumen...");
     setParseErrors([]);
 
     try {
-      const formData = new FormData();
-      uploadItems.forEach((item) => formData.append("files", item.file));
-      formData.append(
-        "fileRoles",
-        JSON.stringify(uploadItems.map((i) => i.role))
-      );
-      formData.append("autoCrop", String(autoCrop));
-      formData.append("createDraft", "true");
-      if (note.trim()) formData.append("note", note.trim());
+      // 1. Cek apakah ada PDF lembar soal yang perlu dipecah per 15 halaman
+      const soalItems = uploadItems.filter((i) => i.role === "soal");
+      const kunciItems = uploadItems.filter((i) => i.role === "kunci");
 
-      const res = await fetch("/api/admin/extract", {
-        method: "POST",
-        body: formData,
-      });
+      const expandedSoal: {
+        file: File;
+        role: "soal";
+        label: string;
+        wasSplit: boolean;
+      }[] = [];
 
-      const contentType = res.headers.get("content-type") || "";
-      if (!res.ok || !contentType.includes("application/x-ndjson")) {
-        const data = await res.json().catch(() => ({}));
-        const list = [data.error || "Gagal memproses file."];
-        if (Array.isArray(data.details)) list.push(...data.details);
-        setParseErrors(list);
-        return;
-      }
-
-      const reader = res.body?.getReader();
-      if (!reader) {
-        setParseErrors([
-          "Browser tidak mendukung pembacaan progres secara langsung.",
-        ]);
-        return;
-      }
-
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let receivedDoneOrError = false;
-
-      const handleLine = (line: string) => {
-        const trimmed = line.trim();
-        if (!trimmed) return;
-        let event: StreamEvent;
-        try {
-          event = JSON.parse(trimmed) as StreamEvent;
-        } catch {
-          return;
+      for (const item of soalItems) {
+        const chunks = await splitPdfIfNeeded(item.file, MAX_PAGES_PER_BATCH);
+        for (const chunk of chunks) {
+          expandedSoal.push({
+            file: chunk.file,
+            role: "soal",
+            label:
+              chunk.totalParts > 1
+                ? `hal. ${chunk.startPage}–${chunk.endPage}`
+                : item.file.name,
+            wasSplit: chunk.totalParts > 1,
+          });
         }
-
-        if (event.type === "progress") {
-          setProgressPercent(
-            Math.max(0, Math.min(100, Number(event.percent ?? 0)))
-          );
-          setProgressMessage(event.message || "Memproses...");
-        } else if (event.type === "done" && event.data) {
-          receivedDoneOrError = true;
-          setProgressPercent(100);
-          setDraft(event.data);
-          setDraftExamId(event.draftExamId ?? null);
-          setDraftCode(event.draftCode ?? "");
-          setPageImages(
-            Array.isArray(event.pageImages) ? event.pageImages : []
-          );
-          setImageMeta(Array.isArray(event.imageMeta) ? event.imageMeta : []);
-        } else if (event.type === "error") {
-          receivedDoneOrError = true;
-          const list = [event.error || "Gagal memproses file."];
-          if (Array.isArray(event.details)) list.push(...event.details);
-          setParseErrors(list);
-        }
-      };
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-        for (const line of lines) handleLine(line);
       }
 
-      if (buffer.trim()) handleLine(buffer);
+      const needsMultiBatch = expandedSoal.some((c) => c.wasSplit);
+      const batches: ExtractBatch[] = needsMultiBatch
+        ? expandedSoal.map((chunk, idx) => ({
+            label: `Bagian ${idx + 1}/${expandedSoal.length} (${chunk.label})`,
+            items: [
+              { file: chunk.file, role: "soal" },
+              ...kunciItems.map((k) => ({ file: k.file, role: k.role })),
+            ],
+          }))
+        : [
+            {
+              label: "",
+              items: uploadItems.map((i) => ({ file: i.file, role: i.role })),
+            },
+          ];
 
-      if (!receivedDoneOrError) {
+      // 2. Jalankan ekstraksi berurutan per batch
+      const results: BatchResult[] = [];
+      const totalBatches = batches.length;
+
+      for (let i = 0; i < totalBatches; i++) {
+        const batch = batches[i];
+        const prefix = totalBatches > 1 ? `[${batch.label}] ` : "";
+        setProgressMessage(`${prefix}Mengunggah ke server...`);
+
+        const batchResult = await runSingleBatch(
+          batch,
+          totalBatches === 1, // Hanya buat draft DB otomatis jika 1 batch
+          (batchPct, msg) => {
+            const overall = Math.round(
+              ((i + batchPct / 100) / totalBatches) * 100
+            );
+            setProgressPercent(Math.max(2, Math.min(99, overall)));
+            setProgressMessage(`${prefix}${msg}`);
+          }
+        );
+
+        results.push(batchResult);
+      }
+
+      // 3. Gabungkan seluruh hasil batch menjadi 1 paket utuh di Editor
+      const first = results[0];
+      const mergedDraft: ExamImportPayload =
+        results.length === 1
+          ? first.data
+          : {
+              ...first.data,
+              questions: results.flatMap((r) => r.data.questions),
+            };
+
+      setProgressPercent(100);
+      setDraft(mergedDraft);
+      setDraftExamId(results.length === 1 ? first.draftExamId : null);
+      setDraftCode(results.length === 1 ? first.draftCode : "");
+      setPageImages(results.flatMap((r) => r.pageImages));
+      setImageMeta(results.flatMap((r) => r.imageMeta));
+    } catch (err) {
+      if (Array.isArray(err)) {
+        setParseErrors(err.map(String));
+      } else {
         setParseErrors([
-          "Koneksi terputus sebelum proses selesai. Coba ulangi unggahan.",
+          err instanceof Error
+            ? err.message
+            : "Gagal terhubung ke server saat memproses file.",
         ]);
       }
-    } catch {
-      setParseErrors(["Gagal terhubung ke server saat memproses file."]);
     } finally {
       setExtracting(false);
     }
@@ -319,9 +424,9 @@ export default function ImportClient() {
                     Excel
                   </p>
                   <p className="text-xs text-slate-500 mt-1">
-                    Mendukung PDF, JPG, PNG, WebP, XLSX, dan CSV (maks. 25 file,
-                    15 MB/file). Bisa menggabungkan banyak foto atau lampiran
-                    kunci jawaban sekaligus.
+                    Mendukung PDF (otomatis dipecah per 15 halaman jika tebal),
+                    JPG, PNG, WebP, XLSX, dan CSV. Bisa menggabungkan banyak
+                    foto atau lampiran kunci jawaban sekaligus.
                   </p>
                 </label>
 
@@ -439,7 +544,7 @@ export default function ImportClient() {
                       </strong>
                       <span className="block text-[11px] text-slate-500">
                         Matikan untuk mode hemat token (hanya 1 panggilan AI per
-                        PDF, gambar dipotong manual 1-klik di editor).
+                        bagian PDF, gambar dipotong manual 1-klik di editor).
                       </span>
                     </span>
                   </label>
