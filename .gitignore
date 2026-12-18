@@ -45,7 +45,7 @@ next-env.d.ts
 # Production secrets & runtime data
 .env
 .env.*
-server-data/
-uploads/
+/server-data/
+/uploads/
 prisma/*.db
 prisma/*.db-*
