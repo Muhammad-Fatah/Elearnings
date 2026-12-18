@@ -237,7 +237,7 @@ function canFallbackModel(err: unknown): boolean {
 async function withRetry<T>(
   fn: () => Promise<T>,
   isClosed: () => boolean,
-  maxRetries = 2
+  maxRetries = 1
 ): Promise<T> {
   let lastError: unknown;
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
