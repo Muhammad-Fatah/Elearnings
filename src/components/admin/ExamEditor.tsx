@@ -8,6 +8,7 @@ import type {
   QuestionType,
 } from "@/lib/exam-schema";
 import { getQuestionImages, OPTION_LETTERS } from "@/lib/question-utils";
+import { formatDisplayAnswerKey } from "@/lib/answer-key-utils";
 import { compressImageIfNeeded } from "@/lib/client-image-compress";
 import ImageCropModal from "@/components/admin/ImageCropModal";
 import QuestionContent from "@/components/QuestionContent";
@@ -88,7 +89,9 @@ export default function ExamEditor({
 
   // Modal Tambah Soal dari File
   const [showAppendModal, setShowAppendModal] = useState(false);
-  const [appendFiles, setAppendFiles] = useState<File[]>([]);
+  const [appendFiles, setAppendFiles] = useState<
+    Array<{ file: File; role: "soal" | "kunci" }>
+  >([]);
   const [appendAutoCrop, setAppendAutoCrop] = useState(true);
   const [appending, setAppending] = useState(false);
   const [appendProgress, setAppendProgress] = useState(0);
@@ -419,10 +422,14 @@ export default function ExamEditor({
 
     try {
       const formData = new FormData();
-      for (const f of appendFiles) {
-        const prepared = await compressImageIfNeeded(f);
+      for (const item of appendFiles) {
+        const prepared = await compressImageIfNeeded(item.file);
         formData.append("files", prepared);
       }
+      formData.append(
+        "fileRoles",
+        JSON.stringify(appendFiles.map((item) => item.role))
+      );
       formData.append("autoCrop", String(appendAutoCrop));
       formData.append("mode", "APPEND_ONLY");
 
@@ -808,6 +815,13 @@ export default function ExamEditor({
                     className="rounded border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-800"
                     placeholder="Topik"
                   />
+
+                  <span
+                    title="Kunci jawaban aktif yang akan digunakan saat penilaian"
+                    className="rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900 px-2.5 py-0.5 text-xs font-bold"
+                  >
+                    Kunci: {formatDisplayAnswerKey(q)}
+                  </span>
 
                   {needsAttention && (
                     <span className="rounded-full bg-amber-200 text-amber-900 px-2.5 py-0.5 text-xs font-semibold">
@@ -1306,7 +1320,21 @@ export default function ExamEditor({
                 disabled={appending}
                 accept=".pdf,.jpg,.jpeg,.png,.webp,.xlsx,.csv,application/pdf,image/jpeg,image/png,image/webp"
                 onChange={(e) => {
-                  setAppendFiles(Array.from(e.target.files || []));
+                  const picked = Array.from(e.target.files || []).map((f) => {
+                    const lower = f.name.toLowerCase();
+                    const isKey =
+                      (/(?:^|[\s._-])(kunci|answer[\s._-]?key)(?:$|[\s._-])/.test(
+                        lower
+                      ) ||
+                        lower.includes("kunci_jawaban") ||
+                        lower.includes("kunci-jawaban")) &&
+                      !/(?:^|[\s._-])soal(?:$|[\s._-])/.test(lower);
+                    return {
+                      file: f,
+                      role: (isKey ? "kunci" : "soal") as "soal" | "kunci",
+                    };
+                  });
+                  setAppendFiles(picked);
                   setAppendError("");
                   e.target.value = "";
                 }}
@@ -1316,14 +1344,43 @@ export default function ExamEditor({
                 Pilih file PDF, foto lembar soal, atau Excel
               </p>
               <p className="text-xs text-slate-500 mt-1">
-                Soal baru akan digabungkan di akhir daftar soal saat ini.
+                Soal baru akan digabungkan di akhir daftar soal saat ini. Bisa
+                disertai file Kunci Jawaban.
               </p>
             </label>
 
             {appendFiles.length > 0 && (
-              <ul className="text-xs text-slate-700 list-disc pl-5 space-y-0.5 max-h-28 overflow-y-auto">
-                {appendFiles.map((f, i) => (
-                  <li key={i}>{f.name}</li>
+              <ul className="text-xs text-slate-700 space-y-1.5 max-h-36 overflow-y-auto">
+                {appendFiles.map((item, i) => (
+                  <li
+                    key={i}
+                    className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5"
+                  >
+                    <span className="truncate">{item.file.name}</span>
+                    <button
+                      type="button"
+                      disabled={appending}
+                      onClick={() =>
+                        setAppendFiles((prev) =>
+                          prev.map((x, idx) =>
+                            idx === i
+                              ? {
+                                  ...x,
+                                  role: x.role === "soal" ? "kunci" : "soal",
+                                }
+                              : x
+                          )
+                        )
+                      }
+                      className={`shrink-0 rounded-full px-2 py-0.5 font-semibold cursor-pointer ${
+                        item.role === "kunci"
+                          ? "bg-amber-100 text-amber-800"
+                          : "bg-blue-100 text-blue-800"
+                      }`}
+                    >
+                      {item.role === "kunci" ? "Kunci Jawaban" : "Lembar Soal"}
+                    </button>
+                  </li>
                 ))}
               </ul>
             )}

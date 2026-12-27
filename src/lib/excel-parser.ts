@@ -2,6 +2,10 @@ import ExcelJS from "exceljs";
 import sharp from "sharp";
 import { saveUploadBuffer } from "@/lib/upload-storage";
 import type { ExamImportPayload, QuestionType } from "@/lib/exam-schema";
+import {
+  parseOptionIndicesFromRaw,
+  parseTrueFalseSequence,
+} from "@/lib/answer-key-utils";
 
 export type ExcelParseResult =
   | {
@@ -45,67 +49,75 @@ function normalizeHeader(h: string): string {
     .trim();
 }
 
-const LETTER_MAP: Record<string, number> = {
-  A: 0,
-  B: 1,
-  C: 2,
-  D: 3,
-  E: 4,
-  F: 5,
-  G: 6,
-  H: 7,
-};
-
 function detectRowTypeAndKey(
   rawType: string,
   rawAnswer: string,
-  optionCount: number
+  options: string[],
+  originalLetters: string[]
 ): {
   questionType: QuestionType;
   answerIndex: number;
   answerIndices: number[];
   trueFalseAnswers: boolean[];
 } {
+  const optionCount = options.length;
   const normType = rawType.toLowerCase().replace(/[^a-z]/g, "");
-  const tokens = rawAnswer
-    .trim()
-    .toUpperCase()
-    .split(/[,;/|\s]+/)
-    .map((t) => t.trim())
-    .filter(Boolean);
 
-  const isTrueFalseTokens =
-    tokens.length >= 2 &&
-    tokens.every((t) =>
-      ["B", "S", "BENAR", "SALAH", "T", "F", "TRUE", "FALSE", "YA", "TIDAK"].includes(t)
-    );
-
-  let questionType: QuestionType = "SINGLE_CHOICE";
-  if (
+  const explicitTrueFalse =
     normType.includes("benarsalah") ||
     normType.includes("truefalse") ||
+    normType.includes("sesuaitidaksesuai") ||
     normType === "bs" ||
-    normType === "tf"
-  ) {
-    questionType = "TRUE_FALSE";
-  } else if (
+    normType === "tf";
+
+  const explicitMultiple =
     normType.includes("kompleks") ||
     normType.includes("multiple") ||
     normType === "mcma" ||
-    normType === "pgk"
-  ) {
-    questionType = "MULTIPLE_CHOICE";
-  } else if (isTrueFalseTokens) {
+    normType === "pgk";
+
+  const explicitSingle =
+    !explicitMultiple &&
+    !explicitTrueFalse &&
+    (normType === "pg" ||
+      normType === "pgt" ||
+      normType.includes("pilihanganda") ||
+      normType.includes("single"));
+
+  const tfExact = parseTrueFalseSequence(rawAnswer, optionCount);
+  const tfAny = tfExact ?? parseTrueFalseSequence(rawAnswer);
+  const parsedIndices = parseOptionIndicesFromRaw(
+    rawAnswer,
+    options,
+    originalLetters
+  );
+
+  let questionType: QuestionType = "SINGLE_CHOICE";
+  if (explicitTrueFalse) {
     questionType = "TRUE_FALSE";
-  } else if (tokens.length >= 2) {
+  } else if (explicitMultiple) {
+    questionType = "MULTIPLE_CHOICE";
+  } else if (explicitSingle) {
+    questionType = "SINGLE_CHOICE";
+  } else if (
+    tfExact &&
+    tfExact.length >= 2 &&
+    // Avoid misclassifying "B, C" or "A, B" as T/F; "B, B" with no S/Benar/Salah is ambiguous,
+    // so require at least one unambiguous T/F token unless rawAnswer explicitly says Benar/Salah/Sesuai/Ya/Tidak/S/T/F
+    (/\b(?:BENAR|SALAH|SESUAI|TIDAK|YA|TRUE|FALSE|TS|S|T|F)\b/i.test(
+      rawAnswer
+    ) ||
+      /^[BS]{2,}$/i.test(rawAnswer.trim()))
+  ) {
+    questionType = "TRUE_FALSE";
+  } else if (parsedIndices.length >= 2) {
     questionType = "MULTIPLE_CHOICE";
   }
 
   if (questionType === "TRUE_FALSE") {
-    const bools = Array.from({ length: optionCount }, (_, i) => {
-      const tok = tokens[i] ?? "S";
-      return ["B", "BENAR", "T", "TRUE", "YA", "1"].includes(tok);
-    });
+    const bools = Array.from({ length: optionCount }, (_, i) =>
+      tfAny && i < tfAny.length ? tfAny[i] : false
+    );
     return {
       questionType: "TRUE_FALSE",
       answerIndex: 0,
@@ -113,21 +125,6 @@ function detectRowTypeAndKey(
       trueFalseAnswers: bools,
     };
   }
-
-  const parsedIndices = Array.from(
-    new Set(
-      tokens
-        .map((t) => {
-          if (t in LETTER_MAP) return LETTER_MAP[t];
-          const m = t.match(/^(?:OPSI|JAWABAN)?([A-H])$/);
-          if (m && m[1] in LETTER_MAP) return LETTER_MAP[m[1]];
-          const n = Number(t);
-          if (Number.isInteger(n) && n >= 1 && n <= optionCount) return n - 1;
-          return -1;
-        })
-        .filter((i) => i >= 0 && i < optionCount)
-    )
-  ).sort((a, b) => a - b);
 
   if (questionType === "MULTIPLE_CHOICE") {
     const finalIndices = parsedIndices.length > 0 ? parsedIndices : [0];
@@ -413,25 +410,31 @@ function buildQuestionsFromRows(
 
   dataRows.forEach((row, idx) => {
     const text = (row[colMap.text] ?? "").trim();
-    const rawOpts = [
-      row[colMap.optA],
-      row[colMap.optB],
-      colMap.optC >= 0 ? row[colMap.optC] : "",
-      colMap.optD >= 0 ? row[colMap.optD] : "",
-      colMap.optE >= 0 ? row[colMap.optE] : "",
-      colMap.optF >= 0 ? row[colMap.optF] : "",
-      colMap.optG >= 0 ? row[colMap.optG] : "",
-      colMap.optH >= 0 ? row[colMap.optH] : "",
-    ]
-      .map((o) => (o ?? "").trim())
-      .filter((o) => o.length > 0);
+    const optionEntries: Array<{ letter: string; text: string }> = [
+      { letter: "A", text: (row[colMap.optA] ?? "").trim() },
+      { letter: "B", text: (row[colMap.optB] ?? "").trim() },
+      { letter: "C", text: (colMap.optC >= 0 ? row[colMap.optC] : "")?.trim() ?? "" },
+      { letter: "D", text: (colMap.optD >= 0 ? row[colMap.optD] : "")?.trim() ?? "" },
+      { letter: "E", text: (colMap.optE >= 0 ? row[colMap.optE] : "")?.trim() ?? "" },
+      { letter: "F", text: (colMap.optF >= 0 ? row[colMap.optF] : "")?.trim() ?? "" },
+      { letter: "G", text: (colMap.optG >= 0 ? row[colMap.optG] : "")?.trim() ?? "" },
+      { letter: "H", text: (colMap.optH >= 0 ? row[colMap.optH] : "")?.trim() ?? "" },
+    ].filter((entry) => entry.text.length > 0);
+
+    const rawOpts = optionEntries.map((e) => e.text);
+    const originalLetters = optionEntries.map((e) => e.letter);
 
     if (!text || rawOpts.length < 1) return;
 
     const rawType =
       colMap.questionType >= 0 ? (row[colMap.questionType] ?? "") : "";
     const rawAnswer = row[colMap.answer] ?? "A";
-    const resolved = detectRowTypeAndKey(rawType, rawAnswer, rawOpts.length);
+    const resolved = detectRowTypeAndKey(
+      rawType,
+      rawAnswer,
+      rawOpts,
+      originalLetters
+    );
 
     if (resolved.questionType !== "TRUE_FALSE" && rawOpts.length < 2) return;
 

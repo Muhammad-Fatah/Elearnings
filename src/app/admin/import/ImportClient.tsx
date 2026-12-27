@@ -173,12 +173,23 @@ export default function ImportClient({ initialJobId = "" }: Props) {
     };
   }, [activeJobId, applyResultToEditor, syncUrlJobParam]);
 
+  function inferDefaultRole(filename: string): "soal" | "kunci" {
+    const lower = filename.toLowerCase();
+    const looksLikeKey =
+      /(?:^|[\s._-])(kunci|answer[\s._-]?key)(?:$|[\s._-])/.test(lower) ||
+      lower.includes("kunci_jawaban") ||
+      lower.includes("kunci-jawaban") ||
+      lower.includes("kunci jawaban");
+    const alsoMentionsSoal = /(?:^|[\s._-])soal(?:$|[\s._-])/.test(lower);
+    return looksLikeKey && !alsoMentionsSoal ? "kunci" : "soal";
+  }
+
   function handleAddFiles(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) return;
     const incoming = Array.from(fileList).map((file, idx) => ({
       id: `${Date.now()}-${idx}-${file.name}`,
       file,
-      role: "soal" as const,
+      role: inferDefaultRole(file.name),
     }));
     setUploadItems((prev) => [...prev, ...incoming].slice(0, 50));
     setParseErrors([]);

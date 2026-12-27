@@ -17,6 +17,16 @@ import {
 import { parseSpreadsheetFile } from "@/lib/excel-parser";
 import { serializeQuestionForDb } from "@/lib/question-utils";
 import {
+  buildOfficialKeyLookup,
+  deserializeAnswerKeyEnvelope,
+  formatDisplayAnswerKey,
+  mergeStructuredKeyEntries,
+  normalizeSourceNumber,
+  reconcileQuestionAnswer,
+  serializeAnswerKeyEnvelope,
+  type StructuredAnswerKeyEntry,
+} from "@/lib/answer-key-utils";
+import {
   cleanupOldTempUploads,
   removeJobDir,
   saveUploadBuffer,
@@ -32,12 +42,13 @@ const execFileAsync = promisify(execFile);
 export const MAX_IMPORT_PAGES = 100;
 export const CHUNK_STEP_PAGES = 5;
 const AI_CONCURRENCY = 2;
-const PDF_RENDER_DPI = 125;
-const AI_IMAGE_MAX_WIDTH = 1400;
+const PDF_RENDER_DPI = 150;
+const AI_IMAGE_MAX_WIDTH = 1600;
 const PREVIEW_IMAGE_MAX_WIDTH = 1200;
 const MAX_CHUNK_RETRIES = 3;
 const GEMINI_CALL_TIMEOUT_MS = 120_000; // 120 detik per panggilan chunk 5 halaman
 const STALE_CHUNK_MS = 5 * 60 * 1000; // 5 menit recovery jika container restart
+const AI_TEMPERATURE = 0.1;
 
 export interface ManifestFile {
   index: number;
@@ -84,6 +95,7 @@ export interface StoredChunkQuestion {
 export interface StoredChunkResult {
   meta?: Record<string, unknown>;
   questions: StoredChunkQuestion[];
+  embeddedAnswerKeys?: StructuredAnswerKeyEntry[];
 }
 
 export interface MergedJobResult {
@@ -128,22 +140,44 @@ Tugasmu mengekstrak SELURUH soal dari gambar halaman yang diberikan menjadi data
 
 ATURAN KLASIFIKASI 3 TIPE SOAL ("questionType"):
 1. "SINGLE_CHOICE" (Pilihan Ganda Tunggal — 1 jawaban benar):
-  - Masukkan teks pilihan jawaban ke "options" (hapus awalan huruf A., B., C., D., E.).
-  - Isi "answerIndex" (0=A, 1=B, dst.). Set "answerIndices": [], "trueFalseAnswers": [].
+  - Masukkan teks pilihan jawaban ke "options" (hapus awalan huruf A., B., C., D., E. serta hapus tanda kunci seperti *, ✓, atau cetak tebal penanda kunci).
+  - Isi "answerLetters" dengan tepat 1 huruf kapital kunci jawaban (misal ["B"]).
+  - Isi "answerIndex" dengan indeks 0-based (0=A, 1=B, 2=C, 3=D, 4=E). WAJIB cocok dengan "answerLetters"!
+  - Set "answerIndices": [], "trueFalseAnswers": [].
 2. "MULTIPLE_CHOICE" (Pilihan Ganda Kompleks — "Jawaban benar lebih dari satu", kotak centang):
-  - Masukkan setiap pernyataan/opsi kotak centang ke array "options".
-  - Isi "answerIndices" dengan SEMUA indeks pernyataan yang benar (indeks 0-based, urut naik, misal [0, 2]).
+  - Masukkan setiap pernyataan/opsi kotak centang ke array "options" (hapus tanda centang/kunci di teks opsi).
+  - Isi "answerLetters" dengan SEMUA huruf opsi yang benar (misal ["A", "C"] untuk pernyataan ke-1 dan ke-3).
+  - Isi "answerIndices" dengan SEMUA indeks 0-based pernyataan yang benar, urut naik (misal [0, 2] untuk pernyataan ke-1 dan ke-3). WAJIB cocok dengan "answerLetters"!
   - Set "answerIndex" ke elemen pertama "answerIndices" dan "trueFalseAnswers": [].
 3. "TRUE_FALSE" (Tabel Benar/Salah, Sesuai/Tidak Sesuai, atau Ya/Tidak per pernyataan):
-  - Di "text", tulis HANYA teks pengantar/pertanyaan soalnya saja — JANGAN tulis ulang tabel kosong Benar/Salah di dalam "text".
+  - Di "text", tulis HANYA teks pengantar/pertanyaan soalnya saja — JANGAN tulis ulang tabel Benar/Salah di dalam "text".
   - Masukkan setiap baris pernyataan ke array "options".
   - Isi "trueFalseAnswers" berupa array boolean (true=Benar/Sesuai/Ya, false=Salah/Tidak Sesuai/Tidak) dengan jumlah elemen SAMA PERSIS dengan jumlah "options".
-  - Set "answerIndex": 0, "answerIndices": [].
+  - Set "answerLetters": [], "answerIndex": 0, "answerIndices": [].
+
+ATURAN PRIORITAS KUNCI JAWABAN (SANGAT KRUSIAL — WAJIB DIPATUHI):
+1. PRIORITAS 1 — KUNCI JAWABAN RESMI TERLAMPIR:
+   Jika di bagian bawah prompt ini disediakan daftar "KUNCI JAWABAN RESMI", kamu WAJIB mengikuti kunci tersebut 100% sesuai nomor soalnya ("sourceNumber"). DILARANG mengubah atau membantah kunci resmi tersebut; tulis "explanation" untuk menjelaskan konsep di balik kunci resmi tersebut.
+2. PRIORITAS 2 — KUNCI JAWABAN YANG SUDAH ADA DI LEMBAR SOAL:
+   Periksa dengan teliti apakah pada soal itu sendiri SUDAH ada kunci jawaban yang tertulis atau ditandai secara visual:
+   - Tertulis eksplisit: "Kunci: B", "Jawaban: C", "Kunci Jawaban: A, C", "Jawaban: B, S, B", atau blok "Pembahasan: ...".
+   - Ditandai secara visual pada opsi/tabel: salah satu opsi dicetak **tebal (bold)** berbeda dari opsi lain, digarisbawahi, diberi warna/stabilo (highlight kuning/hijau/merah), diberi tanda bintang (*), centang (✓/✔/√), huruf opsi dilingkari/disilang, kotak centang sudah terisi (☑/✓), atau kolom Benar/Salah pada tabel sudah dicentang (✓/V/X).
+   Jika ditemukan kunci pada lembar soal:
+   - Set "hasDocumentKey": true dan salin persis kunci yang terlihat ke "documentKeyRaw" (contoh: "B", "A, C", atau "Benar, Salah, Benar").
+   - WAJIB ikuti kunci dokumen tersebut 100% pada "answerLetters", "answerIndex", "answerIndices", dan "trueFalseAnswers" (JANGAN ganti dengan jawaban lain!).
+   - BERSIHKAN teks "Kunci: ...", "Jawaban: ...", "Pembahasan: ...", tanda bintang/centang penanda kunci agar TIDAK bocor di dalam "text" maupun "options".
+3. PRIORITAS 3 — HALAMAN / TABEL "KUNCI JAWABAN" TERPISAH DI DALAM DOKUMEN:
+   Jika pada halaman yang diberikan terdapat bagian/tabel daftar "KUNCI JAWABAN" (misal "1. B  2. D  3. A, C ..."):
+   - JANGAN ubah baris-baris tabel kunci jawaban tersebut menjadi soal palsu di array "questions".
+   - Ekstrak SELURUH pasangan nomor & kunci tersebut ke array "embeddedAnswerKeys".
+4. PRIORITAS 4 — TIDAK ADA KUNCI JAWABAN DI DOKUMEN:
+   - Set "hasDocumentKey": false, "documentKeyRaw": "".
+   - Lakukan analisis mendalam dan teliti terlebih dahulu di field "explanation" (identifikasi setiap label gambar, lakukan hitungan langkah demi langkah, evaluasi tiap opsi) SEBELUM menetapkan "answerLetters", "answerIndex", "answerIndices", dan "trueFalseAnswers".
+   - PASTIKAN 100% tidak ada kontradiksi antara kesimpulan di "explanation" dengan "answerLetters" / "answerIndex" / "answerIndices" / "trueFalseAnswers"!
 
 ATURAN UMUM EKSTRAKSI:
 - Isi "sourceNumber" dengan nomor soal asli pada dokumen (misal "1", "12", "45"), atau "" jika tidak bernomor.
 - Baca halaman-halaman yang diberikan secara berurutan. Gabungkan secara utuh soal yang teks, gambar, atau opsinya bersambung ke halaman berikutnya.
-- Jika disediakan KUNCI JAWABAN RESMI, wajib ikuti kunci tersebut. Jika tidak ada, analisis secara cermat dan pilih jawaban paling akurat secara akademis.
 - Untuk teks bacaan bersama (misal "Teks berikut untuk soal nomor 3-5"), salin teks bacaan tersebut ke masing-masing soal terkait agar mandiri saat diacak.
 - Untuk tabel data informasi di dalam stimulus soal (bukan tabel jawaban Benar/Salah), tulis rapi sebagai tabel Markdown di dalam "text".
 - Tulis rumus matematika/fisika/kimia dalam format LaTeX inline ($...$).
@@ -155,7 +189,7 @@ ATURAN UMUM EKSTRAKSI:
      - Untuk SINGLE_CHOICE: Jelaskan secara mendalam alasan kunci jawaban benar, lalu bedah singkat mengapa MASING-MASING opsi pengecoh lainnya salah.
      - Untuk MULTIPLE_CHOICE: Evaluasi SETIAP opsi/pernyataan satu per satu (sebutkan Benar atau Salah beserta alasannya), lalu simpulkan seluruh pernyataan yang benar.
      - Untuk TRUE_FALSE: Bahas SETIAP pernyataan secara berurutan (Pernyataan 1, 2, 3, dst.), sebutkan status **Benar** atau **Salah**, jelaskan alasannya, dan berikan perbaikan konsep yang tepat untuk pernyataan yang Salah.
-  e. **Kesimpulan:** Tutup dengan 1 kalimat penegasan jawaban akhir yang tepat.
+  e. **Kesimpulan:** Tutup dengan 1 kalimat penegasan jawaban akhir yang tepat (untuk SINGLE_CHOICE sebutkan huruf opsinya, misal "Opsi B"; untuk TRUE_FALSE sebutkan urutan Benar/Salah-nya secara eksplisit).
 
 ATURAN PENANDAAN GAMBAR & BOUNDING BOX SEKALIGUS:
 - Jika soal merujuk pada gambar, foto, ilustrasi, diagram, grafik, peta, teka-teki silang, atau panel visual:
@@ -167,6 +201,41 @@ ATURAN PENANDAAN GAMBAR & BOUNDING BOX SEKALIGUS:
      - JANGAN SERTAKAN teks kalimat soal di luar gambar, nomor soal di margin kiri, atau opsi jawaban.
      - Jika gambar terpecah lintas halaman, buat 1 entri per halaman di "imageRegions".
 - Jika soal hanya teks murni: set "needsImage": false, "imageHint": "", "imagePages": [], "imageRegions": [].`;
+
+const ANSWER_KEY_RESPONSE_SCHEMA = {
+  type: Type.OBJECT,
+  properties: {
+    entries: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          sourceNumber: { type: Type.STRING },
+          questionType: {
+            type: Type.STRING,
+            enum: ["SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE", "UNKNOWN"],
+          },
+          rawKey: { type: Type.STRING },
+          answerLetters: { type: Type.ARRAY, items: { type: Type.STRING } },
+          trueFalseAnswers: {
+            type: Type.ARRAY,
+            items: { type: Type.BOOLEAN },
+          },
+          note: { type: Type.STRING },
+        },
+        required: [
+          "sourceNumber",
+          "questionType",
+          "rawKey",
+          "answerLetters",
+          "trueFalseAnswers",
+          "note",
+        ],
+      },
+    },
+  },
+  required: ["entries"],
+};
 
 const CHUNK_RESPONSE_SCHEMA = {
   type: Type.OBJECT,
@@ -205,13 +274,16 @@ const CHUNK_RESPONSE_SCHEMA = {
           topic: { type: Type.STRING },
           text: { type: Type.STRING },
           options: { type: Type.ARRAY, items: { type: Type.STRING } },
+          hasDocumentKey: { type: Type.BOOLEAN },
+          documentKeyRaw: { type: Type.STRING },
+          explanation: { type: Type.STRING },
+          answerLetters: { type: Type.ARRAY, items: { type: Type.STRING } },
           answerIndex: { type: Type.INTEGER },
           answerIndices: { type: Type.ARRAY, items: { type: Type.INTEGER } },
           trueFalseAnswers: {
             type: Type.ARRAY,
             items: { type: Type.BOOLEAN },
           },
-          explanation: { type: Type.STRING },
           needsImage: { type: Type.BOOLEAN },
           imageHint: { type: Type.STRING },
           imagePages: { type: Type.ARRAY, items: { type: Type.INTEGER } },
@@ -233,10 +305,13 @@ const CHUNK_RESPONSE_SCHEMA = {
           "topic",
           "text",
           "options",
+          "hasDocumentKey",
+          "documentKeyRaw",
+          "explanation",
+          "answerLetters",
           "answerIndex",
           "answerIndices",
           "trueFalseAnswers",
-          "explanation",
           "needsImage",
           "imageHint",
           "imagePages",
@@ -244,8 +319,36 @@ const CHUNK_RESPONSE_SCHEMA = {
         ],
       },
     },
+    embeddedAnswerKeys: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          sourceNumber: { type: Type.STRING },
+          questionType: {
+            type: Type.STRING,
+            enum: ["SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE", "UNKNOWN"],
+          },
+          rawKey: { type: Type.STRING },
+          answerLetters: { type: Type.ARRAY, items: { type: Type.STRING } },
+          trueFalseAnswers: {
+            type: Type.ARRAY,
+            items: { type: Type.BOOLEAN },
+          },
+          note: { type: Type.STRING },
+        },
+        required: [
+          "sourceNumber",
+          "questionType",
+          "rawKey",
+          "answerLetters",
+          "trueFalseAnswers",
+          "note",
+        ],
+      },
+    },
   },
-  required: ["meta", "questions"],
+  required: ["meta", "questions", "embeddedAnswerKeys"],
 };
 
 type Part =
@@ -258,10 +361,13 @@ type RawChunkQuestion = {
   topic?: string;
   text?: string;
   options?: string[];
+  hasDocumentKey?: boolean;
+  documentKeyRaw?: string;
+  explanation?: string;
+  answerLetters?: string[];
   answerIndex?: number;
   answerIndices?: number[];
   trueFalseAnswers?: boolean[];
-  explanation?: string;
   needsImage?: boolean;
   imageHint?: string;
   imagePages?: number[];
@@ -562,7 +668,8 @@ async function autoCropFromFile(
 function normalizeChunkQuestion(
   q: RawChunkQuestion,
   validStartPage: number,
-  validEndPage: number
+  validEndPage: number,
+  officialKeyLookup?: Map<string, StructuredAnswerKeyEntry>
 ): StoredChunkQuestion | null {
   const text = String(q.text ?? "").trim();
   const options = Array.isArray(q.options)
@@ -574,42 +681,35 @@ function normalizeChunkQuestion(
 
   if (!text || options.length < 1) return null;
 
-  const qType: QuestionType =
+  const initialType: QuestionType =
     q.questionType === "MULTIPLE_CHOICE" || q.questionType === "TRUE_FALSE"
       ? q.questionType
       : "SINGLE_CHOICE";
 
+  if (initialType !== "TRUE_FALSE" && options.length < 2) return null;
+
+  const sourceNumber = normalizeSourceNumber(q.sourceNumber);
+  const officialKey =
+    sourceNumber && officialKeyLookup
+      ? officialKeyLookup.get(sourceNumber) ?? null
+      : null;
+
+  const explanation = String(q.explanation ?? "").trim();
+  const reconciled = reconcileQuestionAnswer({
+    questionType: initialType,
+    options,
+    answerIndex: q.answerIndex,
+    answerIndices: q.answerIndices,
+    trueFalseAnswers: q.trueFalseAnswers,
+    answerLetters: q.answerLetters,
+    hasDocumentKey: Boolean(q.hasDocumentKey),
+    documentKeyRaw: String(q.documentKeyRaw ?? ""),
+    explanation,
+    officialKey,
+  });
+
+  const qType = reconciled.questionType;
   if (qType !== "TRUE_FALSE" && options.length < 2) return null;
-
-  const rawIdx =
-    typeof q.answerIndex === "number" ? Math.round(q.answerIndex) : 0;
-  const clampedIdx = Math.max(0, Math.min(options.length - 1, rawIdx));
-
-  let answerIndex = clampedIdx;
-  let answerIndices: number[] = [];
-  let trueFalseAnswers: boolean[] = [];
-
-  if (qType === "MULTIPLE_CHOICE") {
-    const cleaned = Array.isArray(q.answerIndices)
-      ? Array.from(
-          new Set(
-            q.answerIndices
-              .map((n) => Math.round(Number(n)))
-              .filter(
-                (n) => Number.isInteger(n) && n >= 0 && n < options.length
-              )
-          )
-        ).sort((a, b) => a - b)
-      : [];
-    answerIndices = cleaned.length > 0 ? cleaned : [clampedIdx];
-    answerIndex = answerIndices[0];
-  } else if (qType === "TRUE_FALSE") {
-    const rawTf = Array.isArray(q.trueFalseAnswers) ? q.trueFalseAnswers : [];
-    trueFalseAnswers = Array.from({ length: options.length }, (_, i) =>
-      Boolean(rawTf[i])
-    );
-    answerIndex = 0;
-  }
 
   const needsImage = Boolean(q.needsImage);
   const imageParts: ImagePartEntry[] = [];
@@ -646,28 +746,53 @@ function normalizeChunkQuestion(
     imageParts.sort((a, b) => a.page - b.page);
   }
 
-  const rawNum = String(q.sourceNumber ?? "")
-    .trim()
-    .replace(/^no\.?\s*/i, "")
-    .replace(/\.$/, "")
-    .trim();
-
   return {
-    sourceNumber: rawNum,
+    sourceNumber,
     questionType: qType,
     topic: String(q.topic ?? "Umum").trim() || "Umum",
     text,
     options,
-    answerIndex,
-    answerIndices,
-    trueFalseAnswers,
-    explanation: String(q.explanation ?? "").trim(),
+    answerIndex: reconciled.answerIndex,
+    answerIndices: reconciled.answerIndices,
+    trueFalseAnswers: reconciled.trueFalseAnswers,
+    explanation,
     needsImage,
     imageHint: String(q.imageHint ?? "").trim(),
     imageUrl: null,
     imageUrls: [],
     imageParts,
   };
+}
+
+function normalizeEmbeddedKeys(raw: unknown): StructuredAnswerKeyEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const entries: StructuredAnswerKeyEntry[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const obj = item as Record<string, unknown>;
+    const sourceNumber = normalizeSourceNumber(obj.sourceNumber);
+    if (!sourceNumber) continue;
+    const rawType = String(obj.questionType ?? "UNKNOWN");
+    const questionType =
+      rawType === "SINGLE_CHOICE" ||
+      rawType === "MULTIPLE_CHOICE" ||
+      rawType === "TRUE_FALSE"
+        ? rawType
+        : "UNKNOWN";
+    entries.push({
+      sourceNumber,
+      questionType,
+      rawKey: String(obj.rawKey ?? "").trim(),
+      answerLetters: Array.isArray(obj.answerLetters)
+        ? obj.answerLetters.map((l) => String(l ?? "").trim().toUpperCase())
+        : undefined,
+      trueFalseAnswers: Array.isArray(obj.trueFalseAnswers)
+        ? obj.trueFalseAnswers.map(Boolean)
+        : undefined,
+      note: String(obj.note ?? "").trim() || undefined,
+    });
+  }
+  return mergeStructuredKeyEntries([], entries);
 }
 
 async function renderPdfRangeToJpegs(
@@ -697,28 +822,133 @@ async function renderPdfRangeToJpegs(
   return files.map((f) => path.join(outDir, f));
 }
 
+async function detectEmbeddedKeyPagesInSoalPdfs(
+  soalPdfFiles: ManifestFile[]
+): Promise<Array<{ file: ManifestFile; pages: number[] }>> {
+  const detected: Array<{ file: ManifestFile; pages: number[] }> = [];
+
+  for (const f of soalPdfFiles) {
+    if (f.kind !== "pdf" || f.pageCount <= 1) continue;
+    const absPath = path.join(UPLOAD_DIR, f.storedPath);
+    try {
+      const { stdout } = await execFileAsync("pdftotext", [absPath, "-"], {
+        maxBuffer: 15 * 1024 * 1024,
+      });
+      if (!stdout || !stdout.trim()) continue;
+
+      const rawPages = stdout.split("\f");
+      const matchedPages: number[] = [];
+
+      for (let i = 0; i < Math.min(rawPages.length, f.pageCount); i++) {
+        const pageText = rawPages[i].trim();
+        if (pageText.length < 20) continue;
+
+        const hasKeyHeading =
+          /\b(?:kunci\s+jawaban|kunci\s*(?:&|dan)\s*pembahasan|daftar\s+kunci|pedoman\s+penskoran|answer\s+key)\b/i.test(
+            pageText
+          );
+        const keyLineMatches = pageText.match(
+          /(?:^|\n)\s*(?:no\.?\s*)?\d{1,3}\s*[.):\-]\s*(?:[A-H](?:\s*[,;&/]\s*[A-H])*|(?:benar|salah|sesuai|tidak\s+sesuai|b|s)(?:\s*[,;/\-]\s*(?:benar|salah|sesuai|tidak\s+sesuai|b|s))+)\b/gim
+        );
+        const optionBlockMatches = pageText.match(
+          /(?:^|\n)\s*[A-D]\.\s+\S.{8,}/gm
+        );
+
+        const looksLikeStandaloneKeyPage =
+          hasKeyHeading ||
+          ((keyLineMatches?.length ?? 0) >= 6 &&
+            (optionBlockMatches?.length ?? 0) < 4);
+
+        if (looksLikeStandaloneKeyPage) {
+          matchedPages.push(i + 1);
+        }
+      }
+
+      if (matchedPages.length > 0) {
+        detected.push({ file: f, pages: matchedPages.slice(0, 15) });
+      }
+    } catch {
+      // pdftotext gagal atau tidak tersedia; abaikan dan serahkan ke embeddedAnswerKeys per chunk
+    }
+  }
+
+  return detected;
+}
+
+const KEY_EXTRACTOR_PROMPT = `Kamu adalah ekstraktor KUNCI JAWABAN presisi tinggi.
+Tugasmu mengekstrak SELURUH kunci jawaban dari lampiran berikut ke format JSON terstruktur per nomor soal.
+
+ATURAN WAJIB:
+- "sourceNumber": nomor soal asli (misal "1", "2", "15", "30").
+- "rawKey": salin persis teks kuncinya (misal "B", "A, C", "B, S, B", "Benar, Salah, Benar", "Sesuai, Tidak Sesuai, Sesuai").
+- "questionType":
+  * "SINGLE_CHOICE" jika 1 huruf opsi (A/B/C/D/E). Isi "answerLetters": ["B"], "trueFalseAnswers": [].
+  * "MULTIPLE_CHOICE" jika >1 jawaban benar (misal A, C atau pernyataan 1 dan 3 -> konversi nomor 1=A, 2=B, 3=C, 4=D, dst.). Isi "answerLetters": ["A", "C"], "trueFalseAnswers": [].
+  * "TRUE_FALSE" jika urutan Benar/Salah atau Sesuai/Tidak Sesuai atau Ya/Tidak. Isi "trueFalseAnswers": [true, false, true], "answerLetters": [].
+  * "UNKNOWN" hanya jika benar-benar tidak jelas.
+- "note": ringkasan pembahasan singkat jika tersedia pada lampiran kunci, atau "" jika hanya daftar kunci.
+- JANGAN lewatkan satu nomor pun. JANGAN ubah atau koreksi kunci resmi — salin 100% sesuai dokumen.`;
+
+async function callGeminiAnswerKeyBatch(
+  ai: GoogleGenAI,
+  batchParts: Part[],
+  label: string
+): Promise<StructuredAnswerKeyEntry[]> {
+  const models = getModelOrder();
+  for (const modelName of models) {
+    try {
+      const resp = await withTimeout(
+        ai.models.generateContent({
+          model: modelName,
+          contents: [
+            {
+              role: "user",
+              parts: [{ text: KEY_EXTRACTOR_PROMPT }, ...batchParts],
+            },
+          ],
+          config: {
+            temperature: AI_TEMPERATURE,
+            maxOutputTokens: 16384,
+            responseMimeType: "application/json",
+            responseSchema: ANSWER_KEY_RESPONSE_SCHEMA,
+          },
+        }),
+        GEMINI_CALL_TIMEOUT_MS,
+        `ekstrak kunci ${label} (${modelName})`
+      );
+      const text = (resp.text ?? "").trim();
+      if (!text) continue;
+      const cleaned = text
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```$/i, "");
+      const parsed = JSON.parse(cleaned) as { entries?: unknown };
+      const normalized = normalizeEmbeddedKeys(parsed.entries);
+      if (normalized.length > 0) return normalized;
+    } catch (err) {
+      console.warn(
+        `[IMPORT_WORKER] Ekstrak kunci ${label} model ${modelName} gagal:`,
+        err instanceof Error ? err.message : String(err)
+      );
+      if (!canFallbackModel(err)) throw err;
+    }
+  }
+  return [];
+}
+
 async function extractAnswerKeyOnce(
   ai: GoogleGenAI,
-  kunciFiles: ManifestFile[]
+  kunciFiles: ManifestFile[],
+  embeddedSoalKeyPages: Array<{ file: ManifestFile; pages: number[] }> = []
 ): Promise<string> {
-  if (kunciFiles.length === 0) return "";
+  if (kunciFiles.length === 0 && embeddedSoalKeyPages.length === 0) return "";
 
-  const parts: Part[] = [
-    {
-      text: `Ekstrak SELURUH kunci jawaban (dan inti pembahasan singkat jika tersedia) dari lampiran kunci jawaban berikut.
-Tulis ringkas, rapi, dan akurat per nomor soal (contoh:
-No. 1: B
-No. 2: A,C
-No. 3: B,S,B — alasan singkat
-dst.). Jangan tambahkan basa-basi.`,
-    },
-  ];
+  const MAX_KEY_PAGES = 40;
+  const BATCH_VISUAL_SIZE = 10;
+  const textParts: Part[] = [];
+  const visualItems: Array<{ label: string; jpegBuf: Buffer }> = [];
 
   const tmpDir = await mkdtemp(path.join(os.tmpdir(), "cbt-key-"));
   try {
-    let visualCount = 0;
-    const MAX_KEY_PAGES = 20;
-
     for (const f of kunciFiles) {
       const absPath = path.join(UPLOAD_DIR, f.storedPath);
       if (f.kind === "spreadsheet") {
@@ -727,9 +957,11 @@ dst.). Jangan tambahkan basa-basi.`,
         const txt = parsed.isTemplate
           ? JSON.stringify(parsed.payload.questions)
           : parsed.markdownText;
-        parts.push({ text: `=== KUNCI (${f.name}) ===\n${txt}` });
+        if (txt) {
+          textParts.push({ text: `=== KUNCI (${f.name}) ===\n${txt}` });
+        }
       } else if (f.kind === "pdf") {
-        const remaining = MAX_KEY_PAGES - visualCount;
+        const remaining = MAX_KEY_PAGES - visualItems.length;
         if (remaining <= 0) continue;
         const pageEnd = Math.min(f.pageCount || remaining, remaining);
         const rendered = await cpuRamSemaphore.run(() =>
@@ -739,61 +971,100 @@ dst.). Jangan tambahkan basa-basi.`,
           const aiBuf = await cpuRamSemaphore.run(() =>
             sharp(rendered[i])
               .resize({ width: AI_IMAGE_MAX_WIDTH, withoutEnlargement: true })
-              .jpeg({ quality: 80 })
+              .jpeg({ quality: 86 })
               .toBuffer()
           );
-          parts.push({ text: `=== HALAMAN KUNCI ${i + 1} (${f.name}) ===` });
-          parts.push({
-            inlineData: {
-              mimeType: "image/jpeg",
-              data: aiBuf.toString("base64"),
-            },
+          visualItems.push({
+            label: `=== HALAMAN KUNCI ${i + 1} (${f.name}) ===`,
+            jpegBuf: aiBuf,
           });
-          visualCount++;
         }
       } else if (f.kind === "image") {
-        if (visualCount >= MAX_KEY_PAGES) continue;
+        if (visualItems.length >= MAX_KEY_PAGES) continue;
         const aiBuf = await cpuRamSemaphore.run(() =>
           sharp(absPath)
             .rotate()
             .resize({ width: AI_IMAGE_MAX_WIDTH, withoutEnlargement: true })
-            .jpeg({ quality: 80 })
+            .jpeg({ quality: 86 })
             .toBuffer()
         );
-        parts.push({ text: `=== FOTO KUNCI (${f.name}) ===` });
-        parts.push({
-          inlineData: {
-            mimeType: "image/jpeg",
-            data: aiBuf.toString("base64"),
-          },
+        visualItems.push({
+          label: `=== FOTO KUNCI (${f.name}) ===`,
+          jpegBuf: aiBuf,
         });
-        visualCount++;
       }
     }
 
-    const models = getModelOrder();
-    for (const modelName of models) {
-      try {
-        const resp = await withTimeout(
-          ai.models.generateContent({
-            model: modelName,
-            contents: [{ role: "user", parts }],
-            config: { maxOutputTokens: 16384 },
-          }),
-          GEMINI_CALL_TIMEOUT_MS,
-          `ekstrak kunci (${modelName})`
+    // Tambahkan halaman kunci jawaban yang terdeteksi di dalam PDF lembar soal
+    for (const item of embeddedSoalKeyPages) {
+      const absPath = path.join(UPLOAD_DIR, item.file.storedPath);
+      for (const localPage of item.pages) {
+        if (visualItems.length >= MAX_KEY_PAGES) break;
+        const rendered = await cpuRamSemaphore.run(() =>
+          renderPdfRangeToJpegs(
+            absPath,
+            localPage,
+            localPage,
+            tmpDir,
+            `ek${item.file.index}-p${localPage}`
+          )
         );
-        const text = (resp.text ?? "").trim();
-        if (text) return text;
-      } catch (err) {
-        console.warn(
-          `[IMPORT_WORKER] Ekstrak kunci model ${modelName} gagal:`,
-          err instanceof Error ? err.message : String(err)
-        );
-        if (!canFallbackModel(err)) throw err;
+        if (rendered[0]) {
+          const aiBuf = await cpuRamSemaphore.run(() =>
+            sharp(rendered[0])
+              .resize({ width: AI_IMAGE_MAX_WIDTH, withoutEnlargement: true })
+              .jpeg({ quality: 86 })
+              .toBuffer()
+          );
+          visualItems.push({
+            label: `=== HALAMAN KUNCI DALAM DOKUMEN (Hal. ${localPage} dari ${item.file.name}) ===`,
+            jpegBuf: aiBuf,
+          });
+        }
       }
     }
-    return "";
+
+    let allEntries: StructuredAnswerKeyEntry[] = [];
+
+    if (textParts.length > 0) {
+      const textEntries = await callGeminiAnswerKeyBatch(
+        ai,
+        textParts,
+        "tabel"
+      );
+      allEntries = mergeStructuredKeyEntries(allEntries, textEntries);
+    }
+
+    for (let i = 0; i < visualItems.length; i += BATCH_VISUAL_SIZE) {
+      const slice = visualItems.slice(i, i + BATCH_VISUAL_SIZE);
+      const batchParts: Part[] = [];
+      for (const v of slice) {
+        batchParts.push({ text: v.label });
+        batchParts.push({
+          inlineData: {
+            mimeType: "image/jpeg",
+            data: v.jpegBuf.toString("base64"),
+          },
+        });
+      }
+      const batchEntries = await callGeminiAnswerKeyBatch(
+        ai,
+        batchParts,
+        `hal ${i + 1}-${i + slice.length}`
+      );
+      allEntries = mergeStructuredKeyEntries(allEntries, batchEntries);
+    }
+
+    if (allEntries.length === 0) return "";
+
+    const sourceNames = [
+      ...kunciFiles.map((f) => f.name),
+      ...embeddedSoalKeyPages.map(
+        (e) => `${e.file.name} (hal. ${e.pages.join(",")})`
+      ),
+    ].join(", ");
+
+    return serializeAnswerKeyEnvelope(allEntries, sourceNames);
   } finally {
     await rm(tmpDir, { recursive: true, force: true });
   }
@@ -804,7 +1075,11 @@ async function callGeminiChunkWithFallback(
   parts: Part[],
   label: string
 ): Promise<{
-  data: { meta?: Record<string, unknown>; questions?: RawChunkQuestion[] };
+  data: {
+    meta?: Record<string, unknown>;
+    questions?: RawChunkQuestion[];
+    embeddedAnswerKeys?: unknown;
+  };
   modelUsed: string;
 }> {
   const models = getModelOrder();
@@ -818,6 +1093,7 @@ async function callGeminiChunkWithFallback(
             model: modelName,
             contents: [{ role: "user", parts }],
             config: {
+              temperature: AI_TEMPERATURE,
               maxOutputTokens: 32768,
               responseMimeType: "application/json",
               responseSchema: CHUNK_RESPONSE_SCHEMA,
@@ -836,6 +1112,7 @@ async function callGeminiChunkWithFallback(
         const parsed = JSON.parse(cleaned) as {
           meta?: Record<string, unknown>;
           questions?: RawChunkQuestion[];
+          embeddedAnswerKeys?: unknown;
         };
         return { data: parsed, modelUsed: modelName };
       } catch (err) {
@@ -928,9 +1205,11 @@ Halaman ${chunk.overlapPage} adalah halaman terakhir dari bagian sebelumnya dan 
 - Ekstrak SEMUA soal baru yang dimulai di Halaman ${chunk.overlapPage + 1} sampai Halaman ${chunk.endPage}.`
       );
     }
-    if (job.answerKeyText) {
+    const keyEnvelope = deserializeAnswerKeyEnvelope(job.answerKeyText);
+
+    if (keyEnvelope.rawText) {
       promptLines.push(
-        `\nKUNCI JAWABAN RESMI (WAJIB DIIKUTI):\n${job.answerKeyText}`
+        `\nKUNCI JAWABAN RESMI (WAJIB DIIKUTI 100% SESUAI NOMOR SOAL — DILARANG DIUBAH):\n${keyEnvelope.rawText}`
       );
     }
     if (job.note) {
@@ -1001,7 +1280,7 @@ Halaman ${chunk.overlapPage} adalah halaman terakhir dari bagian sebelumnya dan 
 
           const aiBuf = await sharp(jpgPath)
             .resize({ width: AI_IMAGE_MAX_WIDTH, withoutEnlargement: true })
-            .jpeg({ quality: 82 })
+            .jpeg({ quality: 86 })
             .toBuffer();
 
           const overlapTag =
@@ -1048,8 +1327,20 @@ Halaman ${chunk.overlapPage} adalah halaman terakhir dari bagian sebelumnya dan 
 
     if (await isJobCancelled(job.id)) return;
 
+    const chunkEmbeddedKeys = normalizeEmbeddedKeys(aiData.embeddedAnswerKeys);
+    const combinedChunkLookup = buildOfficialKeyLookup(
+      mergeStructuredKeyEntries(keyEnvelope.entries, chunkEmbeddedKeys)
+    );
+
     const normalizedQuestions = (aiData.questions ?? [])
-      .map((q) => normalizeChunkQuestion(q, chunk.startPage, chunk.endPage))
+      .map((q) =>
+        normalizeChunkQuestion(
+          q,
+          chunk.startPage,
+          chunk.endPage,
+          combinedChunkLookup
+        )
+      )
       .filter((q): q is StoredChunkQuestion => q !== null);
 
     // TAHAP AUTO-CROP (Concurrency = 1, serial satu gambar per satu gambar!)
@@ -1081,6 +1372,9 @@ Halaman ${chunk.overlapPage} adalah halaman terakhir dari bagian sebelumnya dan 
     const storedResult: StoredChunkResult = {
       meta: aiData.meta,
       questions: normalizedQuestions,
+      ...(chunkEmbeddedKeys.length > 0
+        ? { embeddedAnswerKeys: chunkEmbeddedKeys }
+        : {}),
     };
 
     // Simpan hasil chunk + update preview global & counter job secara atomik
@@ -1277,6 +1571,8 @@ export async function finalizeImportJob(
 
   let firstMeta: Record<string, unknown> = {};
   const mergedQuestions: StoredChunkQuestion[] = [];
+  let allOfficialKeys: StructuredAnswerKeyEntry[] =
+    deserializeAnswerKeyEnvelope(job.answerKeyText).entries;
 
   for (const chunk of completedChunks) {
     let parsed: StoredChunkResult;
@@ -1284,6 +1580,16 @@ export async function finalizeImportJob(
       parsed = JSON.parse(chunk.resultJson!) as StoredChunkResult;
     } catch {
       continue;
+    }
+
+    if (
+      Array.isArray(parsed.embeddedAnswerKeys) &&
+      parsed.embeddedAnswerKeys.length > 0
+    ) {
+      allOfficialKeys = mergeStructuredKeyEntries(
+        allOfficialKeys,
+        parsed.embeddedAnswerKeys
+      );
     }
 
     if (
@@ -1335,6 +1641,50 @@ export async function finalizeImportJob(
 
   if (mergedQuestions.length === 0) {
     throw new Error("Tidak ada soal valid yang berhasil digabungkan.");
+  }
+
+  // Terapkan kunci jawaban resmi secara deterministik ke seluruh soal hasil penggabungan
+  if (allOfficialKeys.length > 0) {
+    const finalKeyLookup = buildOfficialKeyLookup(allOfficialKeys);
+    const hasAnySourceNumber = mergedQuestions.some((q) =>
+      Boolean(normalizeSourceNumber(q.sourceNumber))
+    );
+
+    for (let idx = 0; idx < mergedQuestions.length; idx++) {
+      const q = mergedQuestions[idx];
+      const normNum = normalizeSourceNumber(q.sourceNumber);
+      const matchedKey =
+        (normNum ? finalKeyLookup.get(normNum) : undefined) ??
+        (!hasAnySourceNumber ? finalKeyLookup.get(String(idx + 1)) : undefined);
+
+      if (!matchedKey) continue;
+
+      const reconciled = reconcileQuestionAnswer({
+        questionType: q.questionType,
+        options: q.options,
+        answerIndex: q.answerIndex,
+        answerIndices: q.answerIndices,
+        trueFalseAnswers: q.trueFalseAnswers,
+        explanation: q.explanation,
+        officialKey: matchedKey,
+      });
+
+      if (reconciled.enforcedFromOfficialKey) {
+        q.questionType = reconciled.questionType;
+        q.answerIndex = reconciled.answerIndex;
+        q.answerIndices = reconciled.answerIndices;
+        q.trueFalseAnswers = reconciled.trueFalseAnswers;
+
+        if (reconciled.changedByOfficialKey) {
+          const formattedKey = formatDisplayAnswerKey(q);
+          const noteSuffix = matchedKey.note ? ` — ${matchedKey.note}` : "";
+          const notice = `**Kunci Jawaban Resmi Dokumen:** ${formattedKey}${noteSuffix}`;
+          q.explanation = q.explanation
+            ? `${notice}\n\n${q.explanation}`
+            : notice;
+        }
+      }
+    }
   }
 
   const finalMeta = {
@@ -1597,31 +1947,46 @@ async function processSingleJob(jobId: string): Promise<void> {
 
   const ai = new GoogleGenAI({ apiKey });
 
-  // 1. Ekstrak kunci jawaban 1x saja di awal jika ada
+  // 1. Ekstrak kunci jawaban 1x saja di awal (dari file kunci terpisah DAN/ATAU halaman kunci di dalam PDF soal)
   const kunciFiles = manifest.filter((f) => f.role === "kunci");
+  const soalPdfFiles = manifest.filter(
+    (f) => f.role === "soal" && f.kind === "pdf"
+  );
   let answerKeyText = job.answerKeyText;
-  if (kunciFiles.length > 0 && !answerKeyText) {
-    if (await isJobCancelled(job.id)) {
-      await removeJobDir(job.id);
-      return;
-    }
-    await prisma.importJob.update({
-      where: { id: job.id },
-      data: {
-        status: "EXTRACTING_KEY",
-        progressMessage: "Membaca lampiran kunci jawaban (1x untuk semua bagian)...",
-      },
-    });
+  if (!answerKeyText) {
+    const embeddedSoalKeyPages =
+      await detectEmbeddedKeyPagesInSoalPdfs(soalPdfFiles);
 
-    try {
-      answerKeyText = await extractAnswerKeyOnce(ai, kunciFiles);
+    if (kunciFiles.length > 0 || embeddedSoalKeyPages.length > 0) {
+      if (await isJobCancelled(job.id)) {
+        await removeJobDir(job.id);
+        return;
+      }
       await prisma.importJob.update({
         where: { id: job.id },
-        data: { answerKeyText },
+        data: {
+          status: "EXTRACTING_KEY",
+          progressMessage:
+            kunciFiles.length > 0
+              ? "Membaca lampiran kunci jawaban secara terstruktur (1x untuk semua bagian)..."
+              : "Mendeteksi & membaca halaman kunci jawaban di dalam dokumen PDF...",
+        },
       });
-    } catch (keyErr) {
-      console.warn("[IMPORT_WORKER] Gagal membaca file kunci:", keyErr);
-      answerKeyText = "";
+
+      try {
+        answerKeyText = await extractAnswerKeyOnce(
+          ai,
+          kunciFiles,
+          embeddedSoalKeyPages
+        );
+        await prisma.importJob.update({
+          where: { id: job.id },
+          data: { answerKeyText },
+        });
+      } catch (keyErr) {
+        console.warn("[IMPORT_WORKER] Gagal membaca kunci jawaban:", keyErr);
+        answerKeyText = "";
+      }
     }
   }
 

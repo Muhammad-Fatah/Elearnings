@@ -18,6 +18,13 @@ import {
 import { parseSpreadsheetFile } from "@/lib/excel-parser";
 import { serializeQuestionForDb } from "@/lib/question-utils";
 import {
+  buildOfficialKeyLookup,
+  mergeStructuredKeyEntries,
+  normalizeSourceNumber,
+  reconcileQuestionAnswer,
+  type StructuredAnswerKeyEntry,
+} from "@/lib/answer-key-utils";
+import {
   cleanupOldTempUploads,
   saveUploadBuffer,
 } from "@/lib/upload-storage";
@@ -38,21 +45,33 @@ Tugasmu mengekstrak SELURUH soal dari seluruh lampiran (PDF, rangkaian foto lemb
 
 ATURAN KLASIFIKASI 3 TIPE SOAL ("questionType"):
 1. "SINGLE_CHOICE" (Pilihan Ganda Tunggal — 1 jawaban benar):
-  - Masukkan teks pilihan jawaban ke "options" (hapus awalan huruf A., B., C., D., E.).
-  - Isi "answerIndex" (0=A, 1=B, dst.). Set "answerIndices": [], "trueFalseAnswers": [].
+  - Masukkan teks pilihan jawaban ke "options" (hapus awalan huruf A., B., C., D., E. serta hapus tanda kunci seperti *, ✓).
+  - Isi "answerLetters" dengan tepat 1 huruf kapital kunci jawaban (misal ["B"]).
+  - Isi "answerIndex" dengan indeks 0-based (0=A, 1=B, 2=C, 3=D, 4=E). WAJIB cocok dengan "answerLetters"!
+  - Set "answerIndices": [], "trueFalseAnswers": [].
 2. "MULTIPLE_CHOICE" (Pilihan Ganda Kompleks — "Jawaban benar lebih dari satu", kotak centang):
   - Masukkan setiap pernyataan/opsi kotak centang ke array "options".
-  - Isi "answerIndices" dengan SEMUA indeks pernyataan yang benar (indeks 0-based, urut naik, misal [0, 2]).
+  - Isi "answerLetters" dengan SEMUA huruf opsi yang benar (misal ["A", "C"]).
+  - Isi "answerIndices" dengan SEMUA indeks 0-based pernyataan yang benar, urut naik (misal [0, 2]). WAJIB cocok dengan "answerLetters"!
   - Set "answerIndex" ke elemen pertama "answerIndices" dan "trueFalseAnswers": [].
 3. "TRUE_FALSE" (Tabel Benar/Salah, Sesuai/Tidak Sesuai, atau Ya/Tidak per pernyataan):
-  - Di "text", tulis HANYA teks pengantar/pertanyaan soalnya saja — JANGAN tulis ulang tabel kosong Benar/Salah di dalam "text".
+  - Di "text", tulis HANYA teks pengantar/pertanyaan soalnya saja — JANGAN tulis ulang tabel Benar/Salah di dalam "text".
   - Masukkan setiap baris pernyataan ke array "options".
   - Isi "trueFalseAnswers" berupa array boolean (true=Benar/Sesuai/Ya, false=Salah/Tidak Sesuai/Tidak) dengan jumlah elemen SAMA PERSIS dengan jumlah "options".
-  - Set "answerIndex": 0, "answerIndices": [].
+  - Set "answerLetters": [], "answerIndex": 0, "answerIndices": [].
+
+ATURAN PRIORITAS KUNCI JAWABAN (SANGAT KRUSIAL — WAJIB DIPATUHI):
+1. Jika ada lampiran ditandai KUNCI JAWABAN / PEMBAHASAN atau tabel daftar "KUNCI JAWABAN" di dalam dokumen:
+   - Ekstrak seluruh daftar kunci ke "embeddedAnswerKeys" (JANGAN jadikan baris daftar kunci sebagai soal palsu).
+   - WAJIB ikuti kunci resmi tersebut 100% sesuai nomor soalnya ("sourceNumber"), jangan pernah mengubahnya.
+2. Jika pada soal itu sendiri SUDAH ada kunci jawaban tertulis ("Kunci: B", "Jawaban: C", "Pembahasan: ...") atau ditandai secara visual (opsi dicetak tebal/bold, digarisbawahi, distabilo/highlight, tanda *, ✓/✔/√, huruf dilingkari, kotak tercentang ☑, atau kolom Benar/Salah sudah diisi):
+   - Set "hasDocumentKey": true dan salin mentah kuncinya ke "documentKeyRaw".
+   - WAJIB ikuti kunci dokumen tersebut 100%, dan BERSIHKAN teks/tanda kunci tersebut agar tidak bocor di "text" maupun "options".
+3. Hanya jika TIDAK ada kunci jawaban di dokumen: set "hasDocumentKey": false, "documentKeyRaw": "", lakukan analisis menyeluruh terlebih dahulu di "explanation" SEBELUM menetapkan "answerLetters", "answerIndex", "answerIndices", dan "trueFalseAnswers" agar 100% konsisten.
 
 ATURAN UMUM EKSTRAKSI:
+- Isi "sourceNumber" dengan nomor soal asli pada dokumen (misal "1", "12", "30"), atau "" jika tidak bernomor.
 - Baca seluruh dokumen/foto secara berurutan sebagai SATU KESATUAN paket soal. Gabungkan secara utuh soal yang teks, gambar, atau opsinya bersambung ke halaman berikutnya.
-- Jika ada lampiran ditandai KUNCI JAWABAN / PEMBAHASAN, wajib ikuti kunci tersebut. Jika tidak ada, analisis secara cermat dan pilih jawaban paling akurat secara akademis.
 - Untuk teks bacaan bersama (misal "Teks berikut untuk soal nomor 3-5"), salin teks bacaan tersebut ke masing-masing soal terkait agar mandiri saat diacak.
 - Untuk tabel data informasi di dalam stimulus soal (bukan tabel jawaban Benar/Salah), tulis rapi sebagai tabel Markdown di dalam "text".
 - Tulis rumus matematika/fisika/kimia dalam format LaTeX inline ($...$).
@@ -64,7 +83,7 @@ ATURAN UMUM EKSTRAKSI:
 - Untuk SINGLE_CHOICE: Jelaskan secara mendalam alasan kunci jawaban benar, lalu bedah singkat mengapa MASING-MASING opsi pengecoh lainnya salah.
 - Untuk MULTIPLE_CHOICE: Evaluasi SETIAP opsi/pernyataan satu per satu (sebutkan Benar atau Salah beserta alasannya), lalu simpulkan seluruh pernyataan yang benar.
 - Untuk TRUE_FALSE: Bahas SETIAP pernyataan secara berurutan (Pernyataan 1, 2, 3, dst.), sebutkan status **Benar** atau **Salah**, jelaskan alasannya, dan berikan perbaikan konsep yang tepat untuk pernyataan yang Salah.
-  e. **Kesimpulan:** Tutup dengan 1 kalimat penegasan jawaban akhir yang tepat.
+  e. **Kesimpulan:** Tutup dengan 1 kalimat penegasan jawaban akhir yang tepat (sebutkan huruf opsi untuk PG atau urutan Benar/Salah untuk tabel Benar/Salah).
 
 ATURAN PENANDAAN GAMBAR & BOUNDING BOX SEKALIGUS (1 PANGGILAN):
 - Jika soal merujuk pada gambar, foto, ilustrasi, diagram, grafik, peta, teka-teki silang, atau panel visual:
@@ -106,6 +125,7 @@ const DOC_RESPONSE_SCHEMA = {
       items: {
         type: Type.OBJECT,
         properties: {
+          sourceNumber: { type: Type.STRING },
           questionType: {
             type: Type.STRING,
             enum: ["SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE"],
@@ -113,13 +133,16 @@ const DOC_RESPONSE_SCHEMA = {
           topic: { type: Type.STRING },
           text: { type: Type.STRING },
           options: { type: Type.ARRAY, items: { type: Type.STRING } },
+          hasDocumentKey: { type: Type.BOOLEAN },
+          documentKeyRaw: { type: Type.STRING },
+          explanation: { type: Type.STRING },
+          answerLetters: { type: Type.ARRAY, items: { type: Type.STRING } },
           answerIndex: { type: Type.INTEGER },
           answerIndices: { type: Type.ARRAY, items: { type: Type.INTEGER } },
           trueFalseAnswers: {
             type: Type.ARRAY,
             items: { type: Type.BOOLEAN },
           },
-          explanation: { type: Type.STRING },
           needsImage: { type: Type.BOOLEAN },
           imageHint: { type: Type.STRING },
           imagePages: { type: Type.ARRAY, items: { type: Type.INTEGER } },
@@ -136,14 +159,18 @@ const DOC_RESPONSE_SCHEMA = {
           },
         },
         required: [
+          "sourceNumber",
           "questionType",
           "topic",
           "text",
           "options",
+          "hasDocumentKey",
+          "documentKeyRaw",
+          "explanation",
+          "answerLetters",
           "answerIndex",
           "answerIndices",
           "trueFalseAnswers",
-          "explanation",
           "needsImage",
           "imageHint",
           "imagePages",
@@ -151,8 +178,36 @@ const DOC_RESPONSE_SCHEMA = {
         ],
       },
     },
+    embeddedAnswerKeys: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          sourceNumber: { type: Type.STRING },
+          questionType: {
+            type: Type.STRING,
+            enum: ["SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE", "UNKNOWN"],
+          },
+          rawKey: { type: Type.STRING },
+          answerLetters: { type: Type.ARRAY, items: { type: Type.STRING } },
+          trueFalseAnswers: {
+            type: Type.ARRAY,
+            items: { type: Type.BOOLEAN },
+          },
+          note: { type: Type.STRING },
+        },
+        required: [
+          "sourceNumber",
+          "questionType",
+          "rawKey",
+          "answerLetters",
+          "trueFalseAnswers",
+          "note",
+        ],
+      },
+    },
   },
-  required: ["meta", "questions"],
+  required: ["meta", "questions", "embeddedAnswerKeys"],
 };
 
 type Part =
@@ -166,10 +221,14 @@ type ImagePartEntry = {
 };
 
 type RawQuestion = {
+  sourceNumber?: string;
   questionType?: string;
   topic?: string;
   text?: string;
   options?: string[];
+  hasDocumentKey?: boolean;
+  documentKeyRaw?: string;
+  answerLetters?: string[];
   answerIndex?: number;
   answerIndices?: number[];
   trueFalseAnswers?: boolean[];
@@ -187,6 +246,7 @@ type RawQuestion = {
 type DocExtraction = {
   meta?: Record<string, unknown>;
   questions?: RawQuestion[];
+  embeddedAnswerKeys?: StructuredAnswerKeyEntry[];
 };
 
 function getFileExt(name: string): string {
@@ -504,6 +564,7 @@ async function streamNativeDocWithFallback(
           model: modelName,
           contents: [{ role: "user", parts }],
           config: {
+            temperature: 0.1,
             maxOutputTokens: 65536,
             responseMimeType: "application/json",
             responseSchema: DOC_RESPONSE_SCHEMA,
@@ -554,7 +615,8 @@ async function streamNativeDocWithFallback(
 
 function normalizeQuestion(
   q: RawQuestion,
-  totalVisualPages: number
+  totalVisualPages: number,
+  officialKeyLookup?: Map<string, StructuredAnswerKeyEntry>
 ): RawQuestion | null {
   const text = String(q.text ?? "").trim();
   const options = Array.isArray(q.options)
@@ -566,42 +628,37 @@ function normalizeQuestion(
 
   if (!text || options.length < 1) return null;
 
-  const qType: QuestionType =
+  const initialType: QuestionType =
     q.questionType === "MULTIPLE_CHOICE" || q.questionType === "TRUE_FALSE"
       ? q.questionType
       : "SINGLE_CHOICE";
 
+  if (initialType !== "TRUE_FALSE" && options.length < 2) return null;
+
+  const sourceNumber = normalizeSourceNumber(q.sourceNumber);
+  const officialKey =
+    sourceNumber && officialKeyLookup
+      ? officialKeyLookup.get(sourceNumber) ?? null
+      : null;
+
+  const explanation = String(q.explanation ?? "").trim();
+  const reconciled = reconcileQuestionAnswer({
+    questionType: initialType,
+    options,
+    answerIndex: q.answerIndex,
+    answerIndices: q.answerIndices,
+    trueFalseAnswers: q.trueFalseAnswers,
+    answerLetters: q.answerLetters,
+    hasDocumentKey: Boolean(q.hasDocumentKey),
+    documentKeyRaw: String(q.documentKeyRaw ?? ""),
+    explanation,
+    officialKey,
+  });
+
+  const qType = reconciled.questionType;
   if (qType !== "TRUE_FALSE" && options.length < 2) return null;
 
-  const rawIdx =
-    typeof q.answerIndex === "number" ? Math.round(q.answerIndex) : 0;
-  const clampedIdx = Math.max(0, Math.min(options.length - 1, rawIdx));
-
-  let answerIndex = clampedIdx;
-  let answerIndices: number[] = [];
-  let trueFalseAnswers: boolean[] = [];
-
-  if (qType === "MULTIPLE_CHOICE") {
-    const cleaned = Array.isArray(q.answerIndices)
-      ? Array.from(
-          new Set(
-            q.answerIndices
-              .map((n) => Math.round(Number(n)))
-              .filter(
-                (n) => Number.isInteger(n) && n >= 0 && n < options.length
-              )
-          )
-        ).sort((a, b) => a - b)
-      : [];
-    answerIndices = cleaned.length > 0 ? cleaned : [clampedIdx];
-    answerIndex = answerIndices[0];
-  } else if (qType === "TRUE_FALSE") {
-    const rawTf = Array.isArray(q.trueFalseAnswers) ? q.trueFalseAnswers : [];
-    trueFalseAnswers = Array.from({ length: options.length }, (_, i) =>
-      Boolean(rawTf[i])
-    );
-    answerIndex = 0;
-  }
+  const { answerIndex, answerIndices, trueFalseAnswers } = reconciled;
 
   const needsImage = Boolean(q.needsImage);
   const imageParts: ImagePartEntry[] = [];
@@ -1021,8 +1078,13 @@ export async function POST(request: Request) {
 
       if (isClosed()) return;
 
+      const embeddedKeys = Array.isArray(docData.embeddedAnswerKeys)
+        ? mergeStructuredKeyEntries([], docData.embeddedAnswerKeys)
+        : [];
+      const officialKeyLookup = buildOfficialKeyLookup(embeddedKeys);
+
       const mergedQuestions = (docData.questions ?? [])
-        .map((q) => normalizeQuestion(q, totalVisualPages))
+        .map((q) => normalizeQuestion(q, totalVisualPages, officialKeyLookup))
         .filter((q): q is RawQuestion => q !== null);
 
       if (mergedQuestions.length === 0) {
