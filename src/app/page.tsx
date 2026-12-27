@@ -41,7 +41,7 @@ export default function HomePage() {
                 Elearnings
               </p>
               <p className="text-[11px] text-slate-400">
-                Platform Ujian Daring
+                Platform Evaluasi &amp; Ujian Daring
               </p>
             </div>
           </div>
@@ -50,7 +50,7 @@ export default function HomePage() {
             href="/admin"
             className="rounded-lg border border-slate-700 hover:bg-slate-800 px-3.5 py-1.5 text-xs font-semibold text-slate-200 transition"
           >
-            Login Pengajar / Admin
+            Panel Pengajar
           </Link>
         </div>
       </header>
@@ -93,12 +93,12 @@ export default function HomePage() {
           </div>
 
           <p className="text-center text-xs text-slate-500">
-            Pengajar ingin membuat atau mengelola paket soal?{" "}
+            Pengajar ingin membuat atau mengelola paket ujian?{" "}
             <Link
               href="/admin"
               className="font-semibold text-blue-700 hover:underline"
             >
-              Buka Dashboard Admin →
+              Masuk ke Panel Pengajar →
             </Link>
           </p>
         </div>

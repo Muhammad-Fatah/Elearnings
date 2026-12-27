@@ -65,17 +65,23 @@ export default async function AdminDashboardPage({ searchParams }: PageProps) {
     <main className="min-h-screen bg-slate-100 pb-12">
       <header className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="font-bold text-lg">Dashboard Admin CBT</h1>
+          <h1 className="font-bold text-lg">Dashboard Pengajar — Elearnings</h1>
           <p className="text-xs text-slate-300">
-            Login sebagai {session.name} ({session.email})
+            Masuk sebagai {session.name} ({session.email})
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <Link
+            href="/"
+            className="rounded-lg border border-slate-700 hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200"
+          >
+            Beranda Peserta
+          </Link>
           <Link
             href="/admin/import"
             className="rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-sm font-semibold"
           >
-            + Buat Paket Soal
+            + Buat Paket Ujian
           </Link>
           <form action={handleLogout}>
             <button

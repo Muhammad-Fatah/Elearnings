@@ -1,0 +1,320 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="960" viewBox="0 0 1560 960">
+  <defs>
+    <style>
+      text { font-family: "Noto Sans", "Adwaita Sans", sans-serif; }
+    </style>
+    <linearGradient id="hdr-grad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0F172A" />
+      <stop offset="100%" stop-color="#1E3A8A" />
+    </linearGradient>
+    <linearGradient id="logo-grad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1D4ED8" />
+    </linearGradient>
+    <filter id="card-shadow" x="-6%" y="-6%" width="112%" height="118%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08" />
+    </filter>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#475569" />
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#2563EB" />
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#059669" />
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#DC2626" />
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#D97706" />
+    </marker>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#4F46E5" />
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1560" height="960" fill="#F8FAFC" />
+
+  <!-- Top Header Banner -->
+  <rect x="0" y="0" width="1560" height="96" fill="url(#hdr-grad)" />
+  <g transform="translate(40, 22) scale(0.82)">
+    <rect width="64" height="64" rx="16" fill="url(#logo-grad)" />
+    <path d="M22 16H47L44 23H26V41H47L44 48H22C19.79 48 18 46.21 18 44V20C18 17.79 19.79 16 22 16Z" fill="#FFFFFF" />
+    <path d="M29 28.5H44L41 35.5H29C28.45 35.5 28 35.05 28 34.5V29.5C28 28.95 28.45 28.5 29 28.5Z" fill="#38BDF8" />
+  </g>
+  <text x="108" y="45" font-size="23" font-weight="700" fill="#FFFFFF">Flowchart Alur Kerja Pengajar / Admin</text>
+  <text x="108" y="71" font-size="13.5" fill="#CBD5E1">Siklus manajemen paket soal dari login, impor multi-sumber, verifikasi kunci di Editor, publikasi, hingga analisis hasil</text>
+
+  <!-- Right Header Tag -->
+  <rect x="1320" y="30" width="200" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.12" stroke="#FFFFFF" stroke-opacity="0.25" />
+  <text x="1420" y="52" text-anchor="middle" font-size="12.5" font-weight="700" fill="#E0F2FE">DIAGRAM 2 / 4 • ADMIN WORKFLOW</text>
+
+  <!-- Main Diagram Content -->
+  
+    <!-- Row 1: Start -> Login -> Check -> Dashboard -->
+    
+  <g filter="url(#card-shadow)">
+    <rect x="60" y="148" width="160" height="56" rx="28" fill="#0F172A" stroke="#0F172A" stroke-width="2" />
+    
+    <text x="140" y="181" text-anchor="middle" font-size="15" font-weight="700" fill="#FFFFFF">Mulai</text>
+    
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="274" y="136" width="250" height="80" rx="14" fill="#EFF6FF" stroke="#2563EB" stroke-width="2" />
+    
+    <text x="399" y="164" text-anchor="middle" font-size="14.5" font-weight="700" fill="#1E3A8A">Login Pengajar / Admin</text>
+    <text x="399" y="181" text-anchor="middle" font-size="12" fill="#334155">/admin/login</text><text x="399" y="198" text-anchor="middle" font-size="12" fill="#334155">Verifikasi email &amp; password</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <polygon points="676,122 781,176 676,230 571,176" fill="#FFFBEB" stroke="#D97706" stroke-width="2.2" stroke-linejoin="round" />
+    <text x="676" y="172.5" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">Kredensial</text><text x="676" y="189.5" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">Valid?</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="856" y="128" width="300" height="96" rx="14" fill="#EFF6FF" stroke="#2563EB" stroke-width="2" />
+    <rect x="868" y="137" width="116" height="20" rx="10" fill="#DBEAFE" />
+       <text x="877" y="150.5" font-size="10.5" font-weight="700" fill="#1D4ED8">PANEL PENGAJAR</text>
+    <text x="1006" y="174" text-anchor="middle" font-size="14.5" font-weight="700" fill="#1E3A8A">Dashboard Pengajar</text>
+    <text x="1006" y="191" text-anchor="middle" font-size="12" fill="#334155">/admin • Pencarian &amp; Filter Status</text><text x="1006" y="208" text-anchor="middle" font-size="12" fill="#334155">Buka ruang, salin kode/tautan &amp; monitor job</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <polygon points="1344,120 1456,176 1344,232 1232,176" fill="#FFFBEB" stroke="#D97706" stroke-width="2.2" stroke-linejoin="round" />
+    <text x="1344" y="172.5" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">Pilih Aksi</text><text x="1344" y="189.5" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">Pengajar</text>
+  </g>
+
+    <path d="M 220 176 L 274 176" fill="none" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)" />
+    <path d="M 524 176 L 571 176" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+    <path d="M 781 176 L 856 176" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+    
+  <g>
+    <rect x="798" y="147" width="40" height="22" rx="11" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.2" />
+    <text x="818" y="162" text-anchor="middle" font-size="11.5" font-weight="700" fill="#047857">Ya</text>
+  </g>
+    <path d="M 676 122 L 676 106 L 399 106 L 399 136" fill="none" stroke="#DC2626" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-rose)" />
+    
+  <g>
+    <rect x="446.2" y="95" width="183.6" height="22" rx="11" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.2" />
+    <text x="538" y="110" text-anchor="middle" font-size="11.5" font-weight="700" fill="#B91C1C">Tidak (Tampilkan Error)</text>
+  </g>
+    <path d="M 1156 176 L 1232 176" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+
+    <!-- Zone: Pembuatan Paket Soal (Left-Center) -->
+    
+  <g>
+    <rect x="56" y="286" width="940" height="428" rx="18" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6" stroke-dasharray="6 4" />
+    <rect x="346" y="273" width="340" height="26" rx="13" fill="#2563EB" />
+    <text x="516" y="290" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">ALUR PEMBUATAN &amp; PENYUNTINGAN PAKET SOAL</text>
+  </g>
+
+    
+  <g filter="url(#card-shadow)">
+    <rect x="84" y="318" width="260" height="96" rx="14" fill="#EFF6FF" stroke="#2563EB" stroke-width="2" />
+    <rect x="96" y="327" width="88" height="20" rx="10" fill="#DBEAFE" />
+       <text x="105" y="340.5" font-size="10.5" font-weight="700" fill="#1D4ED8">BUAT PAKET</text>
+    <text x="214" y="364" text-anchor="middle" font-size="14.5" font-weight="700" fill="#1E3A8A">Halaman Buat Paket Soal</text>
+    <text x="214" y="381" text-anchor="middle" font-size="12" fill="#334155">/admin/import</text><text x="214" y="398" text-anchor="middle" font-size="12" fill="#334155">Pilih metode input soal</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <polygon points="510,314 615,366 510,418 405,366" fill="#FFFBEB" stroke="#D97706" stroke-width="2.2" stroke-linejoin="round" />
+    <text x="510" y="362.5" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">Metode</text><text x="510" y="379.5" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">Input Soal?</text>
+  </g>
+
+    <!-- 3 Input Methods -->
+    
+  <g filter="url(#card-shadow)">
+    <rect x="676" y="306" width="292" height="70" rx="14" fill="#ECFDF5" stroke="#059669" stroke-width="2" />
+    
+    <text x="822" y="337.5" text-anchor="middle" font-size="14.5" font-weight="700" fill="#065F46">Template Excel / CSV</text>
+    <text x="822" y="354.5" text-anchor="middle" font-size="12" fill="#334155">Parsing lokal instan (0 token AI)</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="676" y="392" width="292" height="74" rx="14" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2" />
+    
+    <text x="822" y="425.5" text-anchor="middle" font-size="14.5" font-weight="700" fill="#312E81">Upload PDF / Foto / Excel</text>
+    <text x="822" y="442.5" text-anchor="middle" font-size="12" fill="#334155">Async Worker (Maks. 100 hal + Kunci)</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="676" y="482" width="292" height="68" rx="14" fill="#F1F5F9" stroke="#475569" stroke-width="2" />
+    
+    <text x="822" y="512.5" text-anchor="middle" font-size="14.5" font-weight="700" fill="#0F172A">Import JSON (Cadangan)</text>
+    <text x="822" y="529.5" text-anchor="middle" font-size="12" fill="#475569">Validasi struktur via Zod Schema</text>
+  </g>
+
+    <!-- Editor Box -->
+    
+  <g filter="url(#card-shadow)">
+    <rect x="84" y="572" width="540" height="112" rx="14" fill="#EFF6FF" stroke="#2563EB" stroke-width="2" />
+    <rect x="96" y="581" width="158" height="20" rx="10" fill="#DBEAFE" />
+       <text x="105" y="594.5" font-size="10.5" font-weight="700" fill="#1D4ED8">VERIFIKASI &amp; SUNTING</text>
+    <text x="354" y="618" text-anchor="middle" font-size="14.5" font-weight="700" fill="#1E3A8A">Editor Paket Ujian (/admin/exams/[id]/edit)</text>
+    <text x="354" y="635" text-anchor="middle" font-size="12" fill="#334155">• Sticky toolbar, lompat ke soal, filter Butuh Gambar &amp; peringatan keluar</text><text x="354" y="652" text-anchor="middle" font-size="12" fill="#334155">• Verifikasi badge Kunci Jawaban, crop gambar manual &amp; Pratinjau Siswa</text><text x="354" y="669" text-anchor="middle" font-size="12" fill="#334155">• Tambah soal manual atau gabungkan file susulan (dengan opsi Kunci)</text>
+  </g>
+
+    
+  <g filter="url(#card-shadow)">
+    <polygon points="816,574 926,628 816,682 706,628" fill="#FFFBEB" stroke="#D97706" stroke-width="2.2" stroke-linejoin="round" />
+    <text x="816" y="624.5" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">Status</text><text x="816" y="641.5" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">Simpan?</text>
+  </g>
+
+    <!-- Zone: Aksi Pengelolaan & Rekap (Right) -->
+    
+  <g>
+    <rect x="1036" y="280" width="472" height="430" rx="18" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6" stroke-dasharray="6 4" />
+    <rect x="1052" y="267" width="246.4" height="26" rx="13" fill="#059669" />
+    <text x="1175.2" y="284" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">PENGELOLAAN &amp; ANALISIS HASIL</text>
+  </g>
+
+    
+  <g filter="url(#card-shadow)">
+    <rect x="1068" y="318" width="408" height="74" rx="14" fill="#F1F5F9" stroke="#475569" stroke-width="2" />
+    
+    <text x="1272" y="351.5" text-anchor="middle" font-size="14.5" font-weight="700" fill="#0F172A">Duplikasi / Ekspor Excel</text>
+    <text x="1272" y="368.5" text-anchor="middle" font-size="12" fill="#475569">Salin paket sebagai DRAFT atau unduh .xlsx</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="1068" y="420" width="408" height="96" rx="14" fill="#ECFDF5" stroke="#059669" stroke-width="2" />
+    <rect x="1080" y="429" width="67" height="20" rx="10" fill="#D1FAE5" />
+       <text x="1089" y="442.5" font-size="10.5" font-weight="700" fill="#047857">LAPORAN</text>
+    <text x="1272" y="466" text-anchor="middle" font-size="14.5" font-weight="700" fill="#065F46">Laporan Hasil &amp; Analisis Evaluasi</text>
+    <text x="1272" y="483" text-anchor="middle" font-size="12" fill="#334155">/admin/exams/[id]/results • Cari/Urutkan peserta</text><text x="1272" y="500" text-anchor="middle" font-size="12" fill="#334155">Detail jawaban siswa, Hitung Ulang Nilai &amp; Reset Sesi</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="1068" y="538" width="192" height="76" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2" />
+    
+    <text x="1164" y="564" text-anchor="middle" font-size="14.5" font-weight="700" fill="#0F172A">Ekspor CSV</text>
+    <text x="1164" y="581" text-anchor="middle" font-size="12" fill="#475569">Unduh rekap nilai</text><text x="1164" y="598" text-anchor="middle" font-size="12" fill="#475569">seluruh peserta</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="1284" y="538" width="192" height="76" rx="14" fill="#FEF2F2" stroke="#DC2626" stroke-width="2" />
+    
+    <text x="1380" y="564" text-anchor="middle" font-size="14.5" font-weight="700" fill="#991B1B">Tutup Sesi</text>
+    <text x="1380" y="581" text-anchor="middle" font-size="12" fill="#475569">Status: CLOSED</text><text x="1380" y="598" text-anchor="middle" font-size="12" fill="#475569">Blokir submit baru</text>
+  </g>
+
+    <!-- Bottom Row: Draft vs Published Outcomes -->
+    
+  <g filter="url(#card-shadow)">
+    <rect x="164" y="774" width="320" height="88" rx="14" fill="#FFFBEB" stroke="#D97706" stroke-width="2" />
+    <rect x="176" y="783" width="46" height="20" rx="10" fill="#FEF3C7" />
+       <text x="185" y="796.5" font-size="10.5" font-weight="700" fill="#B45309">DRAF</text>
+    <text x="324" y="820" text-anchor="middle" font-size="14.5" font-weight="700" fill="#92400E">Simpan Sebagai DRAF</text>
+    <text x="324" y="837" text-anchor="middle" font-size="12" fill="#475569">Tersimpan aman di database</text><text x="324" y="854" text-anchor="middle" font-size="12" fill="#475569">Belum dapat diakses oleh peserta</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="560" y="774" width="390" height="88" rx="14" fill="#ECFDF5" stroke="#059669" stroke-width="2" />
+    <rect x="572" y="783" width="60" height="20" rx="10" fill="#D1FAE5" />
+       <text x="581" y="796.5" font-size="10.5" font-weight="700" fill="#047857">TERBIT</text>
+    <text x="755" y="820" text-anchor="middle" font-size="14.5" font-weight="700" fill="#065F46">Terbitkan Paket Ujian (PUBLISHED)</text>
+    <text x="755" y="837" text-anchor="middle" font-size="12" fill="#334155">Validasi min. 1 soal &amp; aktifkan Kode Ruang</text><text x="755" y="854" text-anchor="middle" font-size="12" fill="#334155">Siap dibagikan via /ujian/[code]</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="1048" y="786" width="210" height="64" rx="32" fill="#0F172A" stroke="#0F172A" stroke-width="2" />
+    
+    <text x="1153" y="823" text-anchor="middle" font-size="15" font-weight="700" fill="#FFFFFF">Selesai / Pantau</text>
+    
+  </g>
+
+    <!-- Arrows from Pilih Aksi -->
+    <path d="M 1344 232 L 1344 256 L 214 256 L 214 318" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+    
+  <g>
+    <rect x="447" y="245" width="126" height="22" rx="11" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.2" />
+    <text x="510" y="260" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1D4ED8">Buat Paket Baru</text>
+  </g>
+    <path d="M 1344 256 L 1344 280 L 1492 280 L 1492 355 L 1476 355" fill="none" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)" />
+    
+  <g>
+    <rect x="1162.4" y="245" width="205.20000000000002" height="22" rx="11" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.2" />
+    <text x="1265" y="260" text-anchor="middle" font-size="11.5" font-weight="700" fill="#047857">Duplikasi / Ekspor / Rekap</text>
+  </g>
+    <path d="M 1492 355 L 1492 465 L 1476 465" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+
+    <!-- Arrows inside Creation Zone -->
+    <path d="M 344 366 L 405 366" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+    <path d="M 615 366 L 644 366 L 644 341 L 676 341" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+    <path d="M 615 366 L 644 366 L 644 429 L 676 429" fill="none" stroke="#4F46E5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-indigo)" />
+    <path d="M 615 366 L 644 366 L 644 516 L 676 516" fill="none" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)" />
+
+    <!-- 3 methods -> Editor -->
+    <path d="M 968 341 L 982 341 L 982 556 L 354 556 L 354 572" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+    <path d="M 968 429 L 982 429 L 982 556" fill="none" stroke="#4F46E5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-indigo)" />
+    <path d="M 968 516 L 982 516 L 982 556" fill="none" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)" />
+
+    <!-- Editor -> Status Simpan -->
+    <path d="M 624 628 L 706 628" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+
+    <!-- Status Simpan -> Draft / Publish -->
+    <path d="M 816 682 L 816 742 L 324 742 L 324 774" fill="none" stroke="#D97706" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-amber)" />
+    
+  <g>
+    <rect x="457.8" y="731" width="104.4" height="22" rx="11" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1.2" />
+    <text x="510" y="746" text-anchor="middle" font-size="11.5" font-weight="700" fill="#B45309">Simpan Draft</text>
+  </g>
+    <path d="M 816 682 L 816 742 L 755 742 L 755 774" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+    
+  <g>
+    <rect x="800.8" y="731" width="68.4" height="22" rx="11" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.2" />
+    <text x="835" y="746" text-anchor="middle" font-size="11.5" font-weight="700" fill="#047857">Publish</text>
+  </g>
+
+    <!-- Draft back to Editor loop -->
+    <path d="M 164 818 L 110 818 L 110 684" fill="none" stroke="#D97706" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#arrow-amber)" />
+    
+  <g>
+    <rect x="61.4" y="731" width="97.2" height="22" rx="11" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1.2" />
+    <text x="110" y="746" text-anchor="middle" font-size="11.5" font-weight="700" fill="#B45309">Lanjut Edit</text>
+  </g>
+
+    <!-- Publish -> Selesai -->
+    <path d="M 950 818 L 1048 818" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+
+    <!-- Results -> Export CSV & Close -->
+    <path d="M 1272 510 L 1272 524 L 1164 524 L 1164 538" fill="none" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)" />
+    <path d="M 1272 510 L 1272 524 L 1380 524 L 1380 538" fill="none" stroke="#DC2626" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-rose)" />
+    <path d="M 1164 614 L 1164 742 L 1153 742 L 1153 786" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+    <path d="M 1380 614 L 1380 818 L 1258 818" fill="none" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)" />
+  
+
+  <!-- Footer Divider & Legend -->
+  <line x1="40" y1="898" x2="1520" y2="898" stroke="#E2E8F0" stroke-width="1.5" />
+  
+        <g transform="translate(48, 918)">
+          <rect x="0" y="0" width="16" height="16" rx="4" fill="#0F172A" stroke="#0F172A" stroke-width="2" />
+          <text x="24" y="12.5" font-size="12.5" font-weight="600" fill="#475569">Mulai / Akhir</text>
+        </g>
+        <g transform="translate(200.8, 918)">
+          <rect x="0" y="0" width="16" height="16" rx="4" fill="#EFF6FF" stroke="#2563EB" stroke-width="2" />
+          <text x="24" y="12.5" font-size="12.5" font-weight="600" fill="#475569">Proses Utama</text>
+        </g>
+        <g transform="translate(346, 918)">
+          <rect x="0" y="0" width="16" height="16" rx="4" fill="#FFFBEB" stroke="#D97706" stroke-width="2" />
+          <text x="24" y="12.5" font-size="12.5" font-weight="600" fill="#475569">Keputusan</text>
+        </g>
+        <g transform="translate(468.4, 918)">
+          <rect x="0" y="0" width="16" height="16" rx="4" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2" />
+          <text x="24" y="12.5" font-size="12.5" font-weight="600" fill="#475569">AI / Worker</text>
+        </g>
+        <g transform="translate(606, 918)">
+          <rect x="0" y="0" width="16" height="16" rx="4" fill="#ECFDF5" stroke="#059669" stroke-width="2" />
+          <text x="24" y="12.5" font-size="12.5" font-weight="600" fill="#475569">Sukses / Terbit</text>
+        </g>
+        <g transform="translate(774, 918)">
+          <rect x="0" y="0" width="16" height="16" rx="4" fill="#FEF2F2" stroke="#DC2626" stroke-width="2" />
+          <text x="24" y="12.5" font-size="12.5" font-weight="600" fill="#475569">Tolak / Gagal</text>
+        </g>
+  <text x="1516" y="931" text-anchor="end" font-size="12" fill="#94A3B8">Elearnings CBT Platform • Architecture &amp; Process Flowchart</text>
+</svg>

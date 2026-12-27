@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type {
   ExamImportPayload,
   QuestionInput,
@@ -82,10 +82,25 @@ export default function ExamEditor({
 
   const [previewMap, setPreviewMap] = useState<Record<number, boolean>>({});
   const [showPreviewKey, setShowPreviewKey] = useState(false);
+  const [questionFilter, setQuestionFilter] = useState<"all" | "needs_image">(
+    "all"
+  );
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [cropTarget, setCropTarget] = useState<CropTarget | null>(null);
   const [saving, setSaving] = useState<"DRAFT" | "PUBLISHED" | null>(null);
   const [saveMessage, setSaveMessage] = useState("");
   const [saveError, setSaveError] = useState("");
+
+  // Peringatan sebelum keluar jika ada perubahan yang belum disimpan
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedChanges]);
 
   // Modal Tambah Soal dari File
   const [showAppendModal, setShowAppendModal] = useState(false);
@@ -102,10 +117,12 @@ export default function ExamEditor({
     key: K,
     value: ExamImportPayload["meta"][K]
   ) {
+    setHasUnsavedChanges(true);
     setDraft((prev) => ({ ...prev, meta: { ...prev.meta, [key]: value } }));
   }
 
   function updateQuestion(index: number, patch: Partial<QuestionInput>) {
+    setHasUnsavedChanges(true);
     setDraft((prev) => {
       const next = [...prev.questions];
       next[index] = { ...next[index], ...patch };
@@ -241,6 +258,7 @@ export default function ExamEditor({
   }
 
   function addManualQuestion() {
+    setHasUnsavedChanges(true);
     setDraft((prev) => ({
       ...prev,
       questions: [
@@ -268,6 +286,7 @@ export default function ExamEditor({
     const target = index + direction;
     if (target < 0 || target >= draft.questions.length) return;
 
+    setHasUnsavedChanges(true);
     setDraft((prev) => {
       const next = [...prev.questions];
       [next[index], next[target]] = [next[target], next[index]];
@@ -291,6 +310,7 @@ export default function ExamEditor({
 
   function deleteQuestion(index: number) {
     if (draft.questions.length <= 1) return;
+    setHasUnsavedChanges(true);
     setDraft((prev) => ({
       ...prev,
       questions: prev.questions.filter((_, i) => i !== index),
@@ -351,6 +371,7 @@ export default function ExamEditor({
         }));
       }
       setStatus(targetStatus);
+      setHasUnsavedChanges(false);
 
       if (targetStatus === "PUBLISHED") {
         router.push(
@@ -359,7 +380,7 @@ export default function ExamEditor({
         router.refresh();
       } else {
         setSaveMessage(
-          `Draft berhasil disimpan (Kode: ${data.code || customCode}). Aman untuk ditutup atau dilanjutkan nanti.`
+          `Draf berhasil disimpan (Kode: ${data.code || customCode}). Aman untuk ditutup atau dilanjutkan nanti.`
         );
       }
     } catch {
@@ -411,12 +432,13 @@ export default function ExamEditor({
         ...prev,
         questions: [...prev.questions, ...normalizedIncoming.questions],
       }));
+      setHasUnsavedChanges(true);
       setPageImages((prev) => [...prev, ...newPages]);
       setImageMeta((prev) => [...prev, ...newMeta]);
       setShowAppendModal(false);
       setAppendFiles([]);
       setSaveMessage(
-        `${normalizedIncoming.questions.length} soal tambahan berhasil digabungkan. Jangan lupa klik Simpan Draft atau Publish.`
+        `${normalizedIncoming.questions.length} soal tambahan berhasil digabungkan. Jangan lupa klik Simpan Draf atau Terbitkan.`
       );
     };
 
@@ -522,12 +544,103 @@ export default function ExamEditor({
 
   return (
     <div className="space-y-6">
+      {/* STICKY TOOLBAR NAVIGASI & SIMPAN CEPAT */}
+      <div className="sticky top-2 z-20 bg-white/95 backdrop-blur border border-slate-200 rounded-xl px-4 py-2.5 shadow-sm flex items-center justify-between flex-wrap gap-2.5">
+        <div className="flex items-center gap-2 flex-wrap text-xs">
+          <span className="font-bold text-slate-800">
+            {draft.questions.length} Soal
+          </span>
+          {hasUnsavedChanges ? (
+            <span className="rounded-full bg-amber-100 text-amber-900 px-2.5 py-0.5 font-semibold">
+              • Belum disimpan
+            </span>
+          ) : (
+            <span className="rounded-full bg-slate-100 text-slate-600 px-2.5 py-0.5 font-medium">
+              Tersimpan
+            </span>
+          )}
+
+          {pendingImagesCount > 0 && (
+            <div className="flex rounded-lg border border-slate-300 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setQuestionFilter("all")}
+                className={`px-2.5 py-1 font-semibold cursor-pointer ${
+                  questionFilter === "all"
+                    ? "bg-slate-900 text-white"
+                    : "bg-white text-slate-600"
+                }`}
+              >
+                Semua
+              </button>
+              <button
+                type="button"
+                onClick={() => setQuestionFilter("needs_image")}
+                className={`px-2.5 py-1 font-semibold cursor-pointer ${
+                  questionFilter === "needs_image"
+                    ? "bg-amber-600 text-white"
+                    : "bg-white text-amber-800"
+                }`}
+              >
+                Butuh Gambar ({pendingImagesCount})
+              </button>
+            </div>
+          )}
+
+          <select
+            aria-label="Lompat ke nomor soal"
+            value=""
+            onChange={(e) => {
+              const targetIdx = e.target.value;
+              if (!targetIdx) return;
+              setQuestionFilter("all");
+              setTimeout(() => {
+                document
+                  .getElementById(`question-card-${targetIdx}`)
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }, 30);
+            }}
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700"
+          >
+            <option value="">Lompat ke soal...</option>
+            {draft.questions.map((_, i) => (
+              <option key={i} value={String(i)}>
+                Soal No. {i + 1}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={saving !== null}
+            onClick={() => handleSave("DRAFT")}
+            className="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer disabled:opacity-50"
+          >
+            {saving === "DRAFT" ? "Menyimpan..." : "Simpan Draf"}
+          </button>
+          <button
+            type="button"
+            disabled={saving !== null}
+            onClick={() => handleSave("PUBLISHED")}
+            className="rounded-lg bg-green-600 hover:bg-green-700 px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
+          >
+            {saving === "PUBLISHED"
+              ? "Memproses..."
+              : status === "PUBLISHED"
+                ? "Simpan Perubahan"
+                : "Terbitkan Paket Ujian"}
+          </button>
+        </div>
+      </div>
+
       {/* PENGATURAN PAKET */}
       <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-2.5 flex-wrap">
             <h2 className="font-bold text-slate-900">
-              Editor Paket Soal ({draft.questions.length} Soal)
+              Editor Paket Ujian ({draft.questions.length} Soal)
             </h2>
             <span
               className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
@@ -539,10 +652,10 @@ export default function ExamEditor({
               }`}
             >
               {status === "PUBLISHED"
-                ? "Terbit"
+                ? "Aktif / Terbit"
                 : status === "CLOSED"
                   ? "Ditutup"
-                  : "Draft Tersimpan"}
+                  : "Draf"}
             </span>
           </div>
 
@@ -556,26 +669,6 @@ export default function ExamEditor({
                 Buat Paket Baru Lain
               </button>
             )}
-            <button
-              type="button"
-              disabled={saving !== null}
-              onClick={() => handleSave("DRAFT")}
-              className="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 cursor-pointer disabled:opacity-50"
-            >
-              {saving === "DRAFT" ? "Menyimpan..." : "Simpan Draft"}
-            </button>
-            <button
-              type="button"
-              disabled={saving !== null}
-              onClick={() => handleSave("PUBLISHED")}
-              className="rounded-lg bg-green-600 hover:bg-green-700 px-4 py-2 text-xs font-semibold text-white cursor-pointer disabled:opacity-50"
-            >
-              {saving === "PUBLISHED"
-                ? "Memproses..."
-                : status === "PUBLISHED"
-                  ? "Simpan & Terbitkan"
-                  : "Publish Paket Ujian"}
-            </button>
           </div>
         </div>
 
@@ -610,7 +703,10 @@ export default function ExamEditor({
             <input
               type="text"
               value={customCode}
-              onChange={(e) => setCustomCode(e.target.value.toUpperCase())}
+              onChange={(e) => {
+                setHasUnsavedChanges(true);
+                setCustomCode(e.target.value.toUpperCase());
+              }}
               placeholder="Kosong = otomatis"
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono uppercase text-slate-900"
             />
@@ -764,12 +860,16 @@ export default function ExamEditor({
         {draft.questions.map((q, idx) => {
           const images = getQuestionImages(q);
           const needsAttention = q.needsImage && images.length === 0;
+          if (questionFilter === "needs_image" && !needsAttention) {
+            return null;
+          }
           const isPreview = Boolean(previewMap[idx]);
 
           return (
             <article
               key={idx}
-              className={`rounded-xl border p-5 space-y-3 ${
+              id={`question-card-${idx}`}
+              className={`scroll-mt-20 rounded-xl border p-5 space-y-3 ${
                 needsAttention
                   ? "bg-amber-50/70 border-amber-300"
                   : "bg-white border-slate-200"
@@ -1251,7 +1351,7 @@ export default function ExamEditor({
             onClick={() => handleSave("DRAFT")}
             className="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-700 cursor-pointer disabled:opacity-50"
           >
-            {saving === "DRAFT" ? "Menyimpan..." : "Simpan Draft"}
+            {saving === "DRAFT" ? "Menyimpan..." : "Simpan Draf"}
           </button>
           <button
             type="button"
@@ -1263,7 +1363,7 @@ export default function ExamEditor({
               ? "Menyimpan..."
               : status === "PUBLISHED"
                 ? "Simpan Perubahan"
-                : "Publish Paket Ujian"}
+                : "Terbitkan Paket Ujian"}
           </button>
         </div>
       </div>

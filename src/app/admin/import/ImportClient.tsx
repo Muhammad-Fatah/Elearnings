@@ -407,10 +407,10 @@ export default function ImportClient({ initialJobId = "" }: Props) {
     <main className="min-h-screen bg-slate-100 pb-16">
       <header className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="font-bold text-lg">Buat Paket Soal CBT</h1>
+          <h1 className="font-bold text-lg">Buat Paket Ujian Baru</h1>
           <p className="text-xs text-slate-300">
-            Mendukung PDF tebal hingga 100 halaman, multi-foto, dan Excel —
-            diproses bertahap di server (tahan putus &amp; aman di-refresh).
+            Mendukung PDF hingga 100 halaman, rangkaian foto soal, dan Excel —
+            diproses bertahap di server dengan penegakan kunci jawaban otomatis.
           </p>
         </div>
         <Link

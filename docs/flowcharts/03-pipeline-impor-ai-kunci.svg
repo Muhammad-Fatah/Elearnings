@@ -1,0 +1,329 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1120" viewBox="0 0 1600 1120">
+  <defs>
+    <style>
+      text { font-family: "Noto Sans", "Adwaita Sans", sans-serif; }
+    </style>
+    <linearGradient id="hdr-grad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0F172A" />
+      <stop offset="100%" stop-color="#1E3A8A" />
+    </linearGradient>
+    <linearGradient id="logo-grad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1D4ED8" />
+    </linearGradient>
+    <filter id="card-shadow" x="-6%" y="-6%" width="112%" height="118%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08" />
+    </filter>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#475569" />
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#2563EB" />
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#059669" />
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#DC2626" />
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#D97706" />
+    </marker>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#4F46E5" />
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1600" height="1120" fill="#F8FAFC" />
+
+  <!-- Top Header Banner -->
+  <rect x="0" y="0" width="1600" height="96" fill="url(#hdr-grad)" />
+  <g transform="translate(40, 22) scale(0.82)">
+    <rect width="64" height="64" rx="16" fill="url(#logo-grad)" />
+    <path d="M22 16H47L44 23H26V41H47L44 48H22C19.79 48 18 46.21 18 44V20C18 17.79 19.79 16 22 16Z" fill="#FFFFFF" />
+    <path d="M29 28.5H44L41 35.5H29C28.45 35.5 28 35.05 28 34.5V29.5C28 28.95 28.45 28.5 29 28.5Z" fill="#38BDF8" />
+  </g>
+  <text x="108" y="45" font-size="23" font-weight="700" fill="#FFFFFF">Pipeline Impor Soal AI &amp; Rekonsiliasi Kunci Jawaban</text>
+  <text x="108" y="71" font-size="13.5" fill="#CBD5E1">Arsitektur ekstraksi hemat RAM (5 halaman/chunk), tahan putus koneksi, dengan penegakan kunci jawaban deterministik</text>
+
+  <!-- Right Header Tag -->
+  <rect x="1360" y="30" width="200" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.12" stroke="#FFFFFF" stroke-opacity="0.25" />
+  <text x="1460" y="52" text-anchor="middle" font-size="12.5" font-weight="700" fill="#E0F2FE">DIAGRAM 3 / 4 • AI PIPELINE</text>
+
+  <!-- Main Diagram Content -->
+  
+    <!-- Row 1: Upload -> Classify -> Template check -->
+    
+  <g filter="url(#card-shadow)">
+    <rect x="56" y="126" width="320" height="98" rx="14" fill="#0F172A" stroke="#0F172A" stroke-width="2" />
+    <rect x="68" y="135" width="67" height="20" rx="10" fill="#1E293B" />
+       <text x="77" y="148.5" font-size="10.5" font-weight="700" fill="#38BDF8">TAHAP 1</text>
+    <text x="216" y="172" text-anchor="middle" font-size="14.5" font-weight="700" fill="#FFFFFF">Upload Multi-File (Maks. 90 MB)</text>
+    <text x="216" y="189" text-anchor="middle" font-size="12" fill="#CBD5E1">PDF hingga 100 hal • Foto • Excel/CSV</text><text x="216" y="206" text-anchor="middle" font-size="12" fill="#CBD5E1">Auto-deteksi role: Soal vs Kunci Jawaban</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <polygon points="568,119 696,175 568,231 440,175" fill="#FFFBEB" stroke="#D97706" stroke-width="2.2" stroke-linejoin="round" />
+    <text x="568" y="171.5" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">Semua File Template</text><text x="568" y="188.5" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">Excel/CSV Soal?</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="840" y="126" width="340" height="98" rx="14" fill="#ECFDF5" stroke="#059669" stroke-width="2" />
+    <rect x="852" y="135" width="60" height="20" rx="10" fill="#D1FAE5" />
+       <text x="861" y="148.5" font-size="10.5" font-weight="700" fill="#047857">INSTAN</text>
+    <text x="1010" y="172" text-anchor="middle" font-size="14.5" font-weight="700" fill="#065F46">Jalur Instan Lokal (0 Token AI)</text>
+    <text x="1010" y="189" text-anchor="middle" font-size="12" fill="#334155">parseSpreadsheetFile() + ekstrak gambar</text><text x="1010" y="206" text-anchor="middle" font-size="12" fill="#334155">Parsing kunci multi-format + kolom kosong</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="1246" y="145" width="296" height="60" rx="30" fill="#ECFDF5" stroke="#059669" stroke-width="2" />
+    
+    <text x="1394" y="180" text-anchor="middle" font-size="15" font-weight="700" fill="#065F46">Draft Exam -&gt; Buka Editor</text>
+    
+  </g>
+
+    <path d="M 376 175 L 440 175" fill="none" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)" />
+    <path d="M 696 175 L 840 175" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+    
+  <g>
+    <rect x="748" y="147" width="40" height="22" rx="11" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.2" />
+    <text x="768" y="162" text-anchor="middle" font-size="11.5" font-weight="700" fill="#047857">Ya</text>
+  </g>
+    <path d="M 1180 175 L 1246 175" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+
+    <!-- Row 2: Async Job Creation & Pre-scan Key -->
+    
+  <g filter="url(#card-shadow)">
+    <rect x="56" y="270" width="350" height="108" rx="14" fill="#EFF6FF" stroke="#2563EB" stroke-width="2" />
+    <rect x="68" y="279" width="123" height="20" rx="10" fill="#DBEAFE" />
+       <text x="77" y="292.5" font-size="10.5" font-weight="700" fill="#1D4ED8">TAHAP 2 • ASYNC</text>
+    <text x="231" y="316" text-anchor="middle" font-size="14.5" font-weight="700" fill="#1E3A8A">Buat Antrean Job di Server</text>
+    <text x="231" y="333" text-anchor="middle" font-size="12" fill="#334155">Simpan file ke uploads/jobs/[jobId]</text><text x="231" y="350" text-anchor="middle" font-size="12" fill="#334155">Rencanakan chunk per 5 hal (+1 overlap)</text><text x="231" y="367" text-anchor="middle" font-size="12" fill="#334155">Kembalikan 202 + Polling klien tiap 2.5 dtk</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="464" y="270" width="356" height="108" rx="14" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2" />
+    <rect x="476" y="279" width="179" height="20" rx="10" fill="#E0E7FF" />
+       <text x="485" y="292.5" font-size="10.5" font-weight="700" fill="#4338CA">TAHAP 3 • DETEKSI KUNCI</text>
+    <text x="642" y="316" text-anchor="middle" font-size="14.5" font-weight="700" fill="#312E81">Pre-Scan Kunci Jawaban (0 Token)</text>
+    <text x="642" y="333" text-anchor="middle" font-size="12" fill="#334155">Cek file role 'kunci' terpisah &amp;</text><text x="642" y="350" text-anchor="middle" font-size="12" fill="#334155">scan halaman kunci di dalam PDF soal</text><text x="642" y="367" text-anchor="middle" font-size="12" fill="#334155">via pdftotext secara cepat di server</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <polygon points="988,270 1100,324 988,378 876,324" fill="#FFFBEB" stroke="#D97706" stroke-width="2.2" stroke-linejoin="round" />
+    <text x="988" y="320.5" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">Ditemukan Kunci</text><text x="988" y="337.5" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">di Lampiran / PDF?</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="1176" y="270" width="366" height="108" rx="14" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2" />
+    <rect x="1188" y="279" width="95" height="20" rx="10" fill="#E0E7FF" />
+       <text x="1197" y="292.5" font-size="10.5" font-weight="700" fill="#4338CA">KUNCI RESMI</text>
+    <text x="1359" y="316" text-anchor="middle" font-size="14.5" font-weight="700" fill="#312E81">Ekstrak Kunci Terstruktur (1x)</text>
+    <text x="1359" y="333" text-anchor="middle" font-size="12" fill="#334155">JSON Schema (Batch 10 hal, maks. 40 hal)</text><text x="1359" y="350" text-anchor="middle" font-size="12" fill="#334155">temperature = 0.1 -&gt; AnswerKeyEnvelope</text><text x="1359" y="367" text-anchor="middle" font-size="12" fill="#334155">Tersedia untuk seluruh chunk soal</text>
+  </g>
+
+    <path d="M 568 231 L 568 248 L 231 248 L 231 270" fill="none" stroke="#4F46E5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-indigo)" />
+    
+  <g>
+    <rect x="291" y="237" width="198" height="22" rx="11" fill="#EEF2FF" stroke="#A5B4FC" stroke-width="1.2" />
+    <text x="390" y="252" text-anchor="middle" font-size="11.5" font-weight="700" fill="#4338CA">Tidak (Gunakan AI Worker)</text>
+  </g>
+    <path d="M 406 324 L 464 324" fill="none" stroke="#4F46E5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-indigo)" />
+    <path d="M 820 324 L 876 324" fill="none" stroke="#4F46E5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-indigo)" />
+    <path d="M 1100 324 L 1176 324" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+    
+  <g>
+    <rect x="1118" y="293" width="40" height="22" rx="11" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.2" />
+    <text x="1138" y="308" text-anchor="middle" font-size="11.5" font-weight="700" fill="#047857">Ya</text>
+  </g>
+
+    <!-- Zone: Chunk Worker Pool -->
+    
+  <g>
+    <rect x="56" y="432" width="1486" height="254" rx="18" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6" stroke-dasharray="6 4" />
+    <rect x="276" y="419" width="745.6" height="26" rx="13" fill="#4F46E5" />
+    <text x="648.8" y="436" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">TAHAP 4 • PEMROSESAN PARALEL PER CHUNK 5 HALAMAN (AI CONCURRENCY = 2, CPU/RAM SEMAPHORE = 1)</text>
+  </g>
+
+    
+  <g filter="url(#card-shadow)">
+    <rect x="84" y="472" width="256" height="126" rx="14" fill="#F1F5F9" stroke="#475569" stroke-width="2" />
+    <rect x="96" y="481" width="67" height="20" rx="10" fill="#E2E8F0" />
+       <text x="105" y="494.5" font-size="10.5" font-weight="700" fill="#334155">CPU/RAM</text>
+    <text x="212" y="518" text-anchor="middle" font-size="14.5" font-weight="700" fill="#0F172A">1. Render Halaman</text>
+    <text x="212" y="535" text-anchor="middle" font-size="12" fill="#475569">pdftoppm 150 DPI &amp;</text><text x="212" y="552" text-anchor="middle" font-size="12" fill="#475569">Sharp resize 1600px</text><text x="212" y="569" text-anchor="middle" font-size="12" fill="#475569">Simpan preview WebP</text><text x="212" y="586" text-anchor="middle" font-size="12" fill="#475569">(Semaphore RAM = 1)</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="374" y="472" width="292" height="126" rx="14" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2" />
+    <rect x="386" y="481" width="109" height="20" rx="10" fill="#E0E7FF" />
+       <text x="395" y="494.5" font-size="10.5" font-weight="700" fill="#4338CA">VISION + JSON</text>
+    <text x="520" y="518" text-anchor="middle" font-size="14.5" font-weight="700" fill="#312E81">2. Ekstraksi AI (Gemini)</text>
+    <text x="520" y="535" text-anchor="middle" font-size="12" fill="#334155">temperature = 0.1 • Fallback model</text><text x="520" y="552" text-anchor="middle" font-size="12" fill="#334155">Reasoning-first: explanation dulu,</text><text x="520" y="569" text-anchor="middle" font-size="12" fill="#334155">baru answerLetters &amp; indeks 0-based</text><text x="520" y="586" text-anchor="middle" font-size="12" fill="#334155">Deteksi kunci inline/visual &amp; box</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="700" y="472" width="274" height="126" rx="14" fill="#EFF6FF" stroke="#2563EB" stroke-width="2" />
+    <rect x="712" y="481" width="88" height="20" rx="10" fill="#DBEAFE" />
+       <text x="721" y="494.5" font-size="10.5" font-weight="700" fill="#1D4ED8">VERIFIKASI</text>
+    <text x="837" y="518" text-anchor="middle" font-size="14.5" font-weight="700" fill="#1E3A8A">3. Rekonsiliasi Chunk</text>
+    <text x="837" y="535" text-anchor="middle" font-size="12" fill="#334155">Cocokkan sourceNumber dengan</text><text x="837" y="552" text-anchor="middle" font-size="12" fill="#334155">Official Key -&gt; Inline Key -&gt;</text><text x="837" y="569" text-anchor="middle" font-size="12" fill="#334155">answerLetters &amp; kesimpulan</text><text x="837" y="586" text-anchor="middle" font-size="12" fill="#334155">Simpan embeddedAnswerKeys</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="1008" y="472" width="244" height="126" rx="14" fill="#F1F5F9" stroke="#475569" stroke-width="2" />
+    <rect x="1020" y="481" width="60" height="20" rx="10" fill="#E2E8F0" />
+       <text x="1029" y="494.5" font-size="10.5" font-weight="700" fill="#334155">GAMBAR</text>
+    <text x="1130" y="518" text-anchor="middle" font-size="14.5" font-weight="700" fill="#0F172A">4. Auto-Crop Lokal</text>
+    <text x="1130" y="535" text-anchor="middle" font-size="12" fill="#475569">Potong gambar soal via</text><text x="1130" y="552" text-anchor="middle" font-size="12" fill="#475569">Sharp + padding aman</text><text x="1130" y="569" text-anchor="middle" font-size="12" fill="#475569">Tanpa panggilan AI baru</text><text x="1130" y="586" text-anchor="middle" font-size="12" fill="#475569">(Semaphore RAM = 1)</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="1286" y="472" width="230" height="126" rx="14" fill="#ECFDF5" stroke="#059669" stroke-width="2" />
+    <rect x="1298" y="481" width="67" height="20" rx="10" fill="#D1FAE5" />
+       <text x="1307" y="494.5" font-size="10.5" font-weight="700" fill="#047857">PERSIST</text>
+    <text x="1401" y="523.5" text-anchor="middle" font-size="14.5" font-weight="700" fill="#065F46">5. Simpan Chunk DB</text>
+    <text x="1401" y="540.5" text-anchor="middle" font-size="12" fill="#334155">Update status COMPLETED</text><text x="1401" y="557.5" text-anchor="middle" font-size="12" fill="#334155">atau FAILED + progres</text><text x="1401" y="574.5" text-anchor="middle" font-size="12" fill="#334155">job secara atomik</text>
+  </g>
+
+    <!-- Priority note strip inside Chunk Zone -->
+    <rect x="84" y="620" width="1432" height="44" rx="10" fill="#EEF2FF" stroke="#C7D2FE" stroke-width="1.4" />
+    <text x="800" y="647" text-anchor="middle" font-size="13" font-weight="700" fill="#312E81">Prioritas Kunci Deterministik:  (1) File Kunci / Tabel Kunci PDF  -&gt;  (2) Kunci Inline / Visual (Bold, Stabilo, *, Centang, Tabel B/S)  -&gt;  (3) Analisis Reasoning-First AI</text>
+
+    <path d="M 340 535 L 374 535" fill="none" stroke="#4F46E5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-indigo)" />
+    <path d="M 666 535 L 700 535" fill="none" stroke="#4F46E5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-indigo)" />
+    <path d="M 974 535 L 1008 535" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+    <path d="M 1252 535 L 1286 535" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+
+    <!-- Entry into Chunk Zone -->
+    <path d="M 988 378 L 988 402 L 212 402 L 212 472" fill="none" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)" />
+    
+  <g>
+    <rect x="486.6" y="391" width="226.8" height="22" rx="11" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2" />
+    <text x="600" y="406" text-anchor="middle" font-size="11.5" font-weight="700" fill="#334155">Tidak (Langsung Proses Chunk)</text>
+  </g>
+    <path d="M 1359 378 L 1359 402 L 988 402" fill="none" stroke="#4F46E5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-indigo)" />
+
+    <!-- Row 5: Completion Check & Recovery / Finalize -->
+    
+  <g filter="url(#card-shadow)">
+    <polygon points="246,736 370,794 246,852 122,794" fill="#FFFBEB" stroke="#D97706" stroke-width="2.2" stroke-linejoin="round" />
+    <text x="246" y="790.5" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">Evaluasi Status</text><text x="246" y="807.5" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">Seluruh Chunk</text>
+  </g>
+
+    <!-- Failure / Partial Recovery Path (Left-Bottom) -->
+    
+  <g filter="url(#card-shadow)">
+    <rect x="56" y="954" width="380" height="88" rx="14" fill="#FEF2F2" stroke="#DC2626" stroke-width="2" />
+    <rect x="68" y="963" width="74" height="20" rx="10" fill="#FEE2E2" />
+       <text x="77" y="976.5" font-size="10.5" font-weight="700" fill="#B91C1C">RECOVERY</text>
+    <text x="246" y="1000" text-anchor="middle" font-size="14.5" font-weight="700" fill="#991B1B">PARTIAL_FAILED / FAILED</text>
+    <text x="246" y="1017" text-anchor="middle" font-size="12" fill="#475569">Tampilkan kartu status per chunk yang gagal</text><text x="246" y="1034" text-anchor="middle" font-size="12" fill="#475569">Opsi: Ulangi Bagian Gagal Saja (tanpa ulang awal)</text>
+  </g>
+
+    <!-- Finalize Path (Right) -->
+    
+  <g filter="url(#card-shadow)">
+    <rect x="486" y="740" width="344" height="112" rx="14" fill="#EFF6FF" stroke="#2563EB" stroke-width="2" />
+    <rect x="498" y="749" width="123" height="20" rx="10" fill="#DBEAFE" />
+       <text x="507" y="762.5" font-size="10.5" font-weight="700" fill="#1D4ED8">TAHAP 5 • MERGE</text>
+    <text x="658" y="786" text-anchor="middle" font-size="14.5" font-weight="700" fill="#1E3A8A">finalizeImportJob()</text>
+    <text x="658" y="803" text-anchor="middle" font-size="12" fill="#334155">Gabung soal lintas chunk &amp; deduplikasi</text><text x="658" y="820" text-anchor="middle" font-size="12" fill="#334155">soal pada halaman overlap secara otomatis</text><text x="658" y="837" text-anchor="middle" font-size="12" fill="#334155">Kumpulkan seluruh embeddedAnswerKeys</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="886" y="740" width="356" height="112" rx="14" fill="#ECFDF5" stroke="#059669" stroke-width="2" />
+    <rect x="898" y="749" width="165" height="20" rx="10" fill="#D1FAE5" />
+       <text x="907" y="762.5" font-size="10.5" font-weight="700" fill="#047857">TAHAP 6 • KUNCI FINAL</text>
+    <text x="1064" y="786" text-anchor="middle" font-size="14.5" font-weight="700" fill="#065F46">Penyelarasan Kunci Final</text>
+    <text x="1064" y="803" text-anchor="middle" font-size="12" fill="#334155">Terapkan semua kunci resmi &amp; embedded</text><text x="1064" y="820" text-anchor="middle" font-size="12" fill="#334155">secara deterministik ke seluruh soal</text><text x="1064" y="837" text-anchor="middle" font-size="12" fill="#334155">Validasi akhir lewat Zod examImportSchema</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="1296" y="740" width="246" height="112" rx="14" fill="#ECFDF5" stroke="#059669" stroke-width="2" />
+    <rect x="1308" y="749" width="67" height="20" rx="10" fill="#D1FAE5" />
+       <text x="1317" y="762.5" font-size="10.5" font-weight="700" fill="#047857">SELESAI</text>
+    <text x="1419" y="786" text-anchor="middle" font-size="14.5" font-weight="700" fill="#065F46">Draft Siap di Editor</text>
+    <text x="1419" y="803" text-anchor="middle" font-size="12" fill="#334155">Simpan ke tabel Exam &amp;</text><text x="1419" y="820" text-anchor="middle" font-size="12" fill="#334155">Question, hapus folder</text><text x="1419" y="837" text-anchor="middle" font-size="12" fill="#334155">sementara jobs/[jobId]</text>
+  </g>
+
+    <!-- Partial open option -->
+    
+  <g filter="url(#card-shadow)">
+    <rect x="540" y="954" width="340" height="92" rx="14" fill="#FFFBEB" stroke="#D97706" stroke-width="2" />
+    <rect x="552" y="963" width="74" height="20" rx="10" fill="#FEF3C7" />
+       <text x="561" y="976.5" font-size="10.5" font-weight="700" fill="#B45309">OPSIONAL</text>
+    <text x="710" y="1000" text-anchor="middle" font-size="14.5" font-weight="700" fill="#92400E">Opsi: Buka Hasil Sebagian</text>
+    <text x="710" y="1017" text-anchor="middle" font-size="12" fill="#475569">POST /api/admin/import-jobs/[id]/finalize</text><text x="710" y="1034" text-anchor="middle" font-size="12" fill="#475569">Tetap buka soal yang sudah berhasil di Editor</text>
+  </g>
+
+    <!-- Connectors from Chunk Zone -> Evaluation -->
+    <path d="M 1401 598 L 1401 708 L 246 708 L 246 736" fill="none" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)" />
+
+    <!-- Evaluation -> Finalize -->
+    <path d="M 370 794 L 486 794" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+    
+  <g>
+    <rect x="390.2" y="763" width="75.6" height="22" rx="11" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.2" />
+    <text x="428" y="778" text-anchor="middle" font-size="11.5" font-weight="700" fill="#047857">Semua OK</text>
+  </g>
+    <path d="M 830 794 L 886 794" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+    <path d="M 1242 794 L 1296 794" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+
+    <!-- Evaluation -> Partial/Failed -->
+    <path d="M 246 852 L 246 954" fill="none" stroke="#DC2626" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-rose)" />
+    
+  <g>
+    <rect x="179.4" y="891" width="133.2" height="22" rx="11" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.2" />
+    <text x="246" y="906" text-anchor="middle" font-size="11.5" font-weight="700" fill="#B91C1C">Ada Bagian Gagal</text>
+  </g>
+
+    <!-- Retry loop back up -->
+    <path d="M 56 998 L 28 998 L 28 535 L 84 535" fill="none" stroke="#D97706" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5" marker-end="url(#arrow-amber)" />
+    
+  <g>
+    <rect x="53.8" y="921" width="140.4" height="22" rx="11" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1.2" />
+    <text x="124" y="936" text-anchor="middle" font-size="11.5" font-weight="700" fill="#B45309">Retry Chunk Gagal</text>
+  </g>
+
+    <!-- Partial -> Buka Hasil Sebagian -> Finalize -->
+    <path d="M 436 998 L 540 998" fill="none" stroke="#D97706" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-amber)" />
+    <path d="M 710 954 L 710 852" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+    
+  <g>
+    <rect x="636.2" y="891" width="147.6" height="22" rx="11" fill="#EFF6FF" stroke="#93C5FD" stroke-width="1.2" />
+    <text x="710" y="906" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1D4ED8">Finalisasi Parsial</text>
+  </g>
+  
+
+  <!-- Footer Divider & Legend -->
+  <line x1="40" y1="1058" x2="1560" y2="1058" stroke="#E2E8F0" stroke-width="1.5" />
+  
+        <g transform="translate(48, 1078)">
+          <rect x="0" y="0" width="16" height="16" rx="4" fill="#0F172A" stroke="#0F172A" stroke-width="2" />
+          <text x="24" y="12.5" font-size="12.5" font-weight="600" fill="#475569">Mulai / Akhir</text>
+        </g>
+        <g transform="translate(200.8, 1078)">
+          <rect x="0" y="0" width="16" height="16" rx="4" fill="#EFF6FF" stroke="#2563EB" stroke-width="2" />
+          <text x="24" y="12.5" font-size="12.5" font-weight="600" fill="#475569">Proses Utama</text>
+        </g>
+        <g transform="translate(346, 1078)">
+          <rect x="0" y="0" width="16" height="16" rx="4" fill="#FFFBEB" stroke="#D97706" stroke-width="2" />
+          <text x="24" y="12.5" font-size="12.5" font-weight="600" fill="#475569">Keputusan</text>
+        </g>
+        <g transform="translate(468.4, 1078)">
+          <rect x="0" y="0" width="16" height="16" rx="4" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2" />
+          <text x="24" y="12.5" font-size="12.5" font-weight="600" fill="#475569">AI / Worker</text>
+        </g>
+        <g transform="translate(606, 1078)">
+          <rect x="0" y="0" width="16" height="16" rx="4" fill="#ECFDF5" stroke="#059669" stroke-width="2" />
+          <text x="24" y="12.5" font-size="12.5" font-weight="600" fill="#475569">Sukses / Terbit</text>
+        </g>
+        <g transform="translate(774, 1078)">
+          <rect x="0" y="0" width="16" height="16" rx="4" fill="#FEF2F2" stroke="#DC2626" stroke-width="2" />
+          <text x="24" y="12.5" font-size="12.5" font-weight="600" fill="#475569">Tolak / Gagal</text>
+        </g>
+  <text x="1556" y="1091" text-anchor="end" font-size="12" fill="#94A3B8">Elearnings CBT Platform • Architecture &amp; Process Flowchart</text>
+</svg>

@@ -1,0 +1,298 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="1046" viewBox="0 0 1560 1046">
+  <defs>
+    <style>
+      text { font-family: "Noto Sans", "Adwaita Sans", sans-serif; }
+    </style>
+    <linearGradient id="hdr-grad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0F172A" />
+      <stop offset="100%" stop-color="#1E3A8A" />
+    </linearGradient>
+    <linearGradient id="logo-grad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1D4ED8" />
+    </linearGradient>
+    <filter id="card-shadow" x="-6%" y="-6%" width="112%" height="118%">
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08" />
+    </filter>
+    <marker id="arrow-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#475569" />
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#2563EB" />
+    </marker>
+    <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#059669" />
+    </marker>
+    <marker id="arrow-rose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#DC2626" />
+    </marker>
+    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#D97706" />
+    </marker>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="#4F46E5" />
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1560" height="1046" fill="#F8FAFC" />
+
+  <!-- Top Header Banner -->
+  <rect x="0" y="0" width="1560" height="96" fill="url(#hdr-grad)" />
+  <g transform="translate(40, 22) scale(0.82)">
+    <rect width="64" height="64" rx="16" fill="url(#logo-grad)" />
+    <path d="M22 16H47L44 23H26V41H47L44 48H22C19.79 48 18 46.21 18 44V20C18 17.79 19.79 16 22 16Z" fill="#FFFFFF" />
+    <path d="M29 28.5H44L41 35.5H29C28.45 35.5 28 35.05 28 34.5V29.5C28 28.95 28.45 28.5 29 28.5Z" fill="#38BDF8" />
+  </g>
+  <text x="108" y="45" font-size="23" font-weight="700" fill="#FFFFFF">Flowchart Alur Pengerjaan Ujian Peserta / Siswa</text>
+  <text x="108" y="71" font-size="13.5" fill="#CBD5E1">Proses dari masuk kode ruang, pemulihan sesi otomatis, pengerjaan anti-hilang, penilaian server, hingga pembahasan</text>
+
+  <!-- Right Header Tag -->
+  <rect x="1320" y="30" width="200" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.12" stroke="#FFFFFF" stroke-opacity="0.25" />
+  <text x="1420" y="52" text-anchor="middle" font-size="12.5" font-weight="700" fill="#E0F2FE">DIAGRAM 4 / 4 • STUDENT FLOW</text>
+
+  <!-- Main Diagram Content -->
+  
+    <!-- Row 1: Join Room -->
+    
+  <g filter="url(#card-shadow)">
+    <rect x="56" y="146" width="160" height="56" rx="28" fill="#0F172A" stroke="#0F172A" stroke-width="2" />
+    
+    <text x="136" y="179" text-anchor="middle" font-size="15" font-weight="700" fill="#FFFFFF">Mulai</text>
+    
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="266" y="134" width="260" height="80" rx="14" fill="#EFF6FF" stroke="#2563EB" stroke-width="2" />
+    
+    <text x="396" y="162" text-anchor="middle" font-size="14.5" font-weight="700" fill="#1E3A8A">Beranda Masuk Ruang (/)</text>
+    <text x="396" y="179" text-anchor="middle" font-size="12" fill="#334155">Peserta memasukkan Kode Ruang</text><text x="396" y="196" text-anchor="middle" font-size="12" fill="#334155">yang dibagikan pengajar</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <polygon points="682,120 794,174 682,228 570,174" fill="#FFFBEB" stroke="#D97706" stroke-width="2.2" stroke-linejoin="round" />
+    <text x="682" y="170.5" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">Kode Valid &amp;</text><text x="682" y="187.5" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">PUBLISHED?</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="874" y="126" width="300" height="96" rx="14" fill="#EFF6FF" stroke="#2563EB" stroke-width="2" />
+    <rect x="886" y="135" width="53" height="20" rx="10" fill="#DBEAFE" />
+       <text x="895" y="148.5" font-size="10.5" font-weight="700" fill="#1D4ED8">LOBBY</text>
+    <text x="1024" y="172" text-anchor="middle" font-size="14.5" font-weight="700" fill="#1E3A8A">Lobby Identitas (/ujian/[code])</text>
+    <text x="1024" y="189" text-anchor="middle" font-size="12" fill="#334155">Info jumlah soal, durasi, KKM &amp; mode</text><text x="1024" y="206" text-anchor="middle" font-size="12" fill="#334155">Deteksi sesi tersimpan di localStorage</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="1236" y="134" width="268" height="80" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2" />
+    
+    <text x="1370" y="162" text-anchor="middle" font-size="14.5" font-weight="700" fill="#0F172A">Isi Identitas / Resume</text>
+    <text x="1370" y="179" text-anchor="middle" font-size="12" fill="#475569">Nama Lengkap &amp; No. Peserta/Kelas</text><text x="1370" y="196" text-anchor="middle" font-size="12" fill="#475569">atau klik Lanjutkan Sesi Sebelumnya</text>
+  </g>
+
+    <path d="M 216 174 L 266 174" fill="none" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)" />
+    <path d="M 526 174 L 570 174" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+    <path d="M 794 174 L 874 174" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+    
+  <g>
+    <rect x="814" y="145" width="40" height="22" rx="11" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.2" />
+    <text x="834" y="160" text-anchor="middle" font-size="11.5" font-weight="700" fill="#047857">Ya</text>
+  </g>
+    <path d="M 682 120 L 682 104 L 396 104 L 396 134" fill="none" stroke="#DC2626" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-rose)" />
+    
+  <g>
+    <rect x="412.2" y="93" width="255.6" height="22" rx="11" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.2" />
+    <text x="540" y="108" text-anchor="middle" font-size="11.5" font-weight="700" fill="#B91C1C">Tidak (Ditutup / Tidak Ditemukan)</text>
+  </g>
+    <path d="M 1174 174 L 1236 174" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+
+    <!-- Row 2: Server Start Validation -->
+    
+  <g filter="url(#card-shadow)">
+    <rect x="1136" y="270" width="368" height="96" rx="14" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2" />
+    <rect x="1148" y="279" width="102" height="20" rx="10" fill="#E0E7FF" />
+       <text x="1157" y="292.5" font-size="10.5" font-weight="700" fill="#4338CA">SERVER START</text>
+    <text x="1320" y="316" text-anchor="middle" font-size="14.5" font-weight="700" fill="#312E81">POST /api/exams/[code]/start</text>
+    <text x="1320" y="333" text-anchor="middle" font-size="12" fill="#334155">Buat / pulihkan Attempt di database</text><text x="1320" y="350" text-anchor="middle" font-size="12" fill="#334155">Cek aturan Mode Ujian (1x kirim) &amp; batas waktu</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <polygon points="924,264 1034,318 924,372 814,318" fill="#FFFBEB" stroke="#D97706" stroke-width="2.2" stroke-linejoin="round" />
+    <text x="924" y="314.5" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">Sesi Sah &amp;</text><text x="924" y="331.5" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">Belum Habis?</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="56" y="270" width="320" height="96" rx="14" fill="#FEF2F2" stroke="#DC2626" stroke-width="2" />
+    <rect x="68" y="279" width="67" height="20" rx="10" fill="#FEE2E2" />
+       <text x="77" y="292.5" font-size="10.5" font-weight="700" fill="#B91C1C">DITOLAK</text>
+    <text x="216" y="316" text-anchor="middle" font-size="14.5" font-weight="700" fill="#991B1B">Tolak Akses Sesi (409 / 410)</text>
+    <text x="216" y="333" text-anchor="middle" font-size="12" fill="#475569">Mode EXAM sudah pernah mengumpulkan</text><text x="216" y="350" text-anchor="middle" font-size="12" fill="#475569">atau waktu pengerjaan telah berakhir</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="438" y="270" width="322" height="96" rx="14" fill="#ECFDF5" stroke="#059669" stroke-width="2" />
+    <rect x="450" y="279" width="46" height="20" rx="10" fill="#D1FAE5" />
+       <text x="459" y="292.5" font-size="10.5" font-weight="700" fill="#047857">AMAN</text>
+    <text x="599" y="316" text-anchor="middle" font-size="14.5" font-weight="700" fill="#065F46">Kirim Soal Tersanitasi</text>
+    <text x="599" y="333" text-anchor="middle" font-size="12" fill="#334155">Tanpa answerIndex, answerKey &amp; pembahasan</text><text x="599" y="350" text-anchor="middle" font-size="12" fill="#334155">Sertakan serverNow &amp; expiresAt akurat</text>
+  </g>
+
+    <path d="M 1370 214 L 1370 270" fill="none" stroke="#4F46E5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-indigo)" />
+    <path d="M 1136 318 L 1034 318" fill="none" stroke="#4F46E5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-indigo)" />
+    <path d="M 814 318 L 760 318" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+    
+  <g>
+    <rect x="767" y="287" width="40" height="22" rx="11" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.2" />
+    <text x="787" y="302" text-anchor="middle" font-size="11.5" font-weight="700" fill="#047857">Ya</text>
+  </g>
+    <path d="M 924 264 L 924 242 L 216 242 L 216 270" fill="none" stroke="#DC2626" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-rose)" />
+    
+  <g>
+    <rect x="428.6" y="231" width="262.8" height="22" rx="11" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.2" />
+    <text x="560" y="246" text-anchor="middle" font-size="11.5" font-weight="700" fill="#B91C1C">Tidak (Sudah Submit / Kedaluwarsa)</text>
+  </g>
+
+    <!-- Zone: Active Exam Runner -->
+    
+  <g>
+    <rect x="56" y="422" width="1448" height="214" rx="18" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.6" stroke-dasharray="6 4" />
+    <rect x="336" y="409" width="402.4" height="26" rx="13" fill="#2563EB" />
+    <text x="537.2" y="426" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">LAYAR PENGERJAAN UJIAN AKTIF (CLIENT CBT RUNNER)</text>
+  </g>
+
+    
+  <g filter="url(#card-shadow)">
+    <rect x="84" y="466" width="318" height="132" rx="14" fill="#EFF6FF" stroke="#2563EB" stroke-width="2" />
+    <rect x="96" y="475" width="46" height="20" rx="10" fill="#DBEAFE" />
+       <text x="105" y="488.5" font-size="10.5" font-weight="700" fill="#1D4ED8">SOAL</text>
+    <text x="243" y="512" text-anchor="middle" font-size="14.5" font-weight="700" fill="#1E3A8A">Interaksi Multi-Tipe Soal</text>
+    <text x="243" y="529" text-anchor="middle" font-size="12" fill="#334155">• PG Tunggal (Radio A–E)</text><text x="243" y="546" text-anchor="middle" font-size="12" fill="#334155">• PG Kompleks (Checkbox &gt;1 Benar)</text><text x="243" y="563" text-anchor="middle" font-size="12" fill="#334155">• Tabel Benar / Salah per pernyataan</text><text x="243" y="580" text-anchor="middle" font-size="12" fill="#334155">• Tandai Ragu-ragu &amp; Zoom Gambar</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="438" y="466" width="310" height="132" rx="14" fill="#ECFDF5" stroke="#059669" stroke-width="2" />
+    <rect x="450" y="475" width="95" height="20" rx="10" fill="#D1FAE5" />
+       <text x="459" y="488.5" font-size="10.5" font-weight="700" fill="#047857">ANTI-HILANG</text>
+    <text x="593" y="520.5" text-anchor="middle" font-size="14.5" font-weight="700" fill="#065F46">Auto-Save localStorage</text>
+    <text x="593" y="537.5" text-anchor="middle" font-size="12" fill="#334155">Simpan jawaban, ragu-ragu, nomor</text><text x="593" y="554.5" text-anchor="middle" font-size="12" fill="#334155">aktif &amp; urutan acak soal otomatis</text><text x="593" y="571.5" text-anchor="middle" font-size="12" fill="#334155">Tahan refresh / ganti jaringan</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="784" y="466" width="322" height="132" rx="14" fill="#FFFBEB" stroke="#D97706" stroke-width="2" />
+    <rect x="796" y="475" width="88" height="20" rx="10" fill="#FEF3C7" />
+       <text x="805" y="488.5" font-size="10.5" font-weight="700" fill="#B45309">PENGAWASAN</text>
+    <text x="945" y="520.5" text-anchor="middle" font-size="14.5" font-weight="700" fill="#92400E">Integritas &amp; Timer Server</text>
+    <text x="945" y="537.5" text-anchor="middle" font-size="12" fill="#475569">• Countdown sinkron clockOffset server</text><text x="945" y="554.5" text-anchor="middle" font-size="12" fill="#475569">• Deteksi pindah tab (visibilitychange)</text><text x="945" y="571.5" text-anchor="middle" font-size="12" fill="#475569">• Peringatan &amp; catat tabSwitchCount</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="1142" y="466" width="334" height="132" rx="14" fill="#0F172A" stroke="#0F172A" stroke-width="2" />
+    <rect x="1154" y="475" width="60" height="20" rx="10" fill="#1E293B" />
+       <text x="1163" y="488.5" font-size="10.5" font-weight="700" fill="#38BDF8">SUBMIT</text>
+    <text x="1309" y="520.5" text-anchor="middle" font-size="14.5" font-weight="700" fill="#FFFFFF">Pengumpulan Jawaban</text>
+    <text x="1309" y="537.5" text-anchor="middle" font-size="12" fill="#CBD5E1">• Klik Selesai &amp; Konfirmasi ringkasan</text><text x="1309" y="554.5" text-anchor="middle" font-size="12" fill="#CBD5E1">• Atau Auto-Submit otomatis saat</text><text x="1309" y="571.5" text-anchor="middle" font-size="12" fill="#CBD5E1">  sisa waktu mencapai 00:00</text>
+  </g>
+
+    <path d="M 599 366 L 599 396 L 243 396 L 243 466" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+    <path d="M 402 532 L 438 532" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+    <path d="M 748 532 L 784 532" fill="none" stroke="#D97706" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-amber)" />
+    <path d="M 1106 532 L 1142 532" fill="none" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)" />
+
+    <!-- Row 4: Server Grading & Result -->
+    
+  <g filter="url(#card-shadow)">
+    <rect x="1124" y="690" width="380" height="98" rx="14" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2" />
+    <rect x="1136" y="699" width="116" height="20" rx="10" fill="#E0E7FF" />
+       <text x="1145" y="712.5" font-size="10.5" font-weight="700" fill="#4338CA">GRADING SERVER</text>
+    <text x="1314" y="736" text-anchor="middle" font-size="14.5" font-weight="700" fill="#312E81">POST /api/exams/[code]/submit</text>
+    <text x="1314" y="753" text-anchor="middle" font-size="12" fill="#334155">Validasi status PUBLISHED &amp; batas waktu (+2 mnt)</text><text x="1314" y="770" text-anchor="middle" font-size="12" fill="#334155">gradeExamAttempt() + simpan skor atomik (idempoten)</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="684" y="690" width="380" height="98" rx="14" fill="#ECFDF5" stroke="#059669" stroke-width="2" />
+    <rect x="696" y="699" width="95" height="20" rx="10" fill="#D1FAE5" />
+       <text x="705" y="712.5" font-size="10.5" font-weight="700" fill="#047857">HASIL UJIAN</text>
+    <text x="874" y="736" text-anchor="middle" font-size="14.5" font-weight="700" fill="#065F46">Laporan Hasil &amp; Analisis Topik</text>
+    <text x="874" y="753" text-anchor="middle" font-size="12" fill="#334155">Simpan sementara di sessionStorage (tahan F5)</text><text x="874" y="770" text-anchor="middle" font-size="12" fill="#334155">Skor, KKM, Benar/Salah/Kosong, Durasi &amp; Pindah Tab</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <polygon points="472,685 584,739 472,793 360,739" fill="#FFFBEB" stroke="#D97706" stroke-width="2.2" stroke-linejoin="round" />
+    <text x="472" y="735.5" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">showDiscussion</text><text x="472" y="752.5" text-anchor="middle" font-size="13" font-weight="700" fill="#92400E">Diaktifkan?</text>
+  </g>
+
+    <!-- Row 5: Discussion or Locked -->
+    
+  <g filter="url(#card-shadow)">
+    <rect x="56" y="690" width="256" height="98" rx="14" fill="#ECFDF5" stroke="#059669" stroke-width="2" />
+    <rect x="68" y="699" width="67" height="20" rx="10" fill="#D1FAE5" />
+       <text x="77" y="712.5" font-size="10.5" font-weight="700" fill="#047857">TERBUKA</text>
+    <text x="184" y="736" text-anchor="middle" font-size="14.5" font-weight="700" fill="#065F46">Pembahasan Lengkap</text>
+    <text x="184" y="753" text-anchor="middle" font-size="12" fill="#334155">Kunci, Pilihan Anda, LaTeX &amp;</text><text x="184" y="770" text-anchor="middle" font-size="12" fill="#334155">filter Semua / Salah / Benar</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="344" y="848" width="256" height="86" rx="14" fill="#F1F5F9" stroke="#475569" stroke-width="2" />
+    <rect x="356" y="857" width="74" height="20" rx="10" fill="#E2E8F0" />
+       <text x="365" y="870.5" font-size="10.5" font-weight="700" fill="#334155">TERKUNCI</text>
+    <text x="472" y="896.5" text-anchor="middle" font-size="14.5" font-weight="700" fill="#0F172A">Pembahasan Dikunci</text>
+    <text x="472" y="913.5" text-anchor="middle" font-size="12" fill="#475569">Kunci disembunyikan oleh pengajar</text>
+  </g>
+    
+  <g filter="url(#card-shadow)">
+    <rect x="694" y="848" width="380" height="86" rx="14" fill="#0F172A" stroke="#0F172A" stroke-width="2" />
+    <rect x="706" y="857" width="67" height="20" rx="10" fill="#1E293B" />
+       <text x="715" y="870.5" font-size="10.5" font-weight="700" fill="#38BDF8">SELESAI</text>
+    <text x="884" y="894" text-anchor="middle" font-size="14.5" font-weight="700" fill="#FFFFFF">Aksi Lanjutan Peserta</text>
+    <text x="884" y="911" text-anchor="middle" font-size="12" fill="#CBD5E1">← Kembali ke Beranda • Cetak / Simpan PDF</text><text x="884" y="928" text-anchor="middle" font-size="12" fill="#CBD5E1">Ulangi Sesi Latihan (khusus Mode Latihan)</text>
+  </g>
+
+    <path d="M 1310 598 L 1310 690" fill="none" stroke="#4F46E5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-indigo)" />
+    <path d="M 1124 739 L 1064 739" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+    <path d="M 684 739 L 584 739" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" />
+    <path d="M 360 739 L 312 739" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+    
+  <g>
+    <rect x="316" y="707" width="40" height="22" rx="11" fill="#ECFDF5" stroke="#6EE7B7" stroke-width="1.2" />
+    <text x="336" y="722" text-anchor="middle" font-size="11.5" font-weight="700" fill="#047857">Ya</text>
+  </g>
+    <path d="M 472 793 L 472 848" fill="none" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)" />
+    
+  <g>
+    <rect x="445" y="809" width="54" height="22" rx="11" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1.2" />
+    <text x="472" y="824" text-anchor="middle" font-size="11.5" font-weight="700" fill="#334155">Tidak</text>
+  </g>
+
+    <path d="M 184 788 L 184 962 L 884 962 L 884 934" fill="none" stroke="#059669" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+    <path d="M 600 891 L 694 891" fill="none" stroke="#475569" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-slate)" />
+  
+
+  <!-- Footer Divider & Legend -->
+  <line x1="40" y1="984" x2="1520" y2="984" stroke="#E2E8F0" stroke-width="1.5" />
+  
+        <g transform="translate(48, 1004)">
+          <rect x="0" y="0" width="16" height="16" rx="4" fill="#0F172A" stroke="#0F172A" stroke-width="2" />
+          <text x="24" y="12.5" font-size="12.5" font-weight="600" fill="#475569">Mulai / Akhir</text>
+        </g>
+        <g transform="translate(200.8, 1004)">
+          <rect x="0" y="0" width="16" height="16" rx="4" fill="#EFF6FF" stroke="#2563EB" stroke-width="2" />
+          <text x="24" y="12.5" font-size="12.5" font-weight="600" fill="#475569">Proses Utama</text>
+        </g>
+        <g transform="translate(346, 1004)">
+          <rect x="0" y="0" width="16" height="16" rx="4" fill="#FFFBEB" stroke="#D97706" stroke-width="2" />
+          <text x="24" y="12.5" font-size="12.5" font-weight="600" fill="#475569">Keputusan</text>
+        </g>
+        <g transform="translate(468.4, 1004)">
+          <rect x="0" y="0" width="16" height="16" rx="4" fill="#EEF2FF" stroke="#4F46E5" stroke-width="2" />
+          <text x="24" y="12.5" font-size="12.5" font-weight="600" fill="#475569">AI / Worker</text>
+        </g>
+        <g transform="translate(606, 1004)">
+          <rect x="0" y="0" width="16" height="16" rx="4" fill="#ECFDF5" stroke="#059669" stroke-width="2" />
+          <text x="24" y="12.5" font-size="12.5" font-weight="600" fill="#475569">Sukses / Terbit</text>
+        </g>
+        <g transform="translate(774, 1004)">
+          <rect x="0" y="0" width="16" height="16" rx="4" fill="#FEF2F2" stroke="#DC2626" stroke-width="2" />
+          <text x="24" y="12.5" font-size="12.5" font-weight="600" fill="#475569">Tolak / Gagal</text>
+        </g>
+  <text x="1516" y="1017" text-anchor="end" font-size="12" fill="#94A3B8">Elearnings CBT Platform • Architecture &amp; Process Flowchart</text>
+</svg>

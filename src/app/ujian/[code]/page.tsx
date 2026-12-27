@@ -32,7 +32,10 @@ export default async function StudentExamPage({ params }: PageProps) {
   if (exam.status !== "PUBLISHED") {
     return (
       <main className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
-        <div className="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 text-center space-y-3">
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-xs max-w-md w-full p-7 text-center space-y-4">
+          <span className="inline-block rounded-full bg-slate-100 text-slate-700 px-3 py-1 text-xs font-semibold">
+            {exam.status === "DRAFT" ? "Belum Dibuka" : "Sesi Ditutup"}
+          </span>
           <h1 className="text-lg font-bold text-slate-900">{exam.title}</h1>
           <p className="text-sm text-slate-600">
             {exam.status === "DRAFT"
@@ -41,9 +44,9 @@ export default async function StudentExamPage({ params }: PageProps) {
           </p>
           <Link
             href="/"
-            className="inline-block rounded-lg bg-slate-900 text-white px-4 py-2 text-xs font-semibold"
+            className="inline-block rounded-xl bg-blue-700 hover:bg-blue-800 text-white px-5 py-2.5 text-xs font-semibold transition"
           >
-            Kembali ke Beranda
+            ← Kembali ke Beranda
           </Link>
         </div>
       </main>

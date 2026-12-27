@@ -43,13 +43,19 @@ export default async function EditExamPage({ params }: PageProps) {
     <main className="min-h-screen bg-slate-100 pb-16">
       <header className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="font-bold text-lg">Edit Paket Soal CBT</h1>
+          <h1 className="font-bold text-lg">Kelola &amp; Sunting Paket Ujian</h1>
           <p className="text-xs text-slate-300">
             {exam.title} • Kode Ruang:{" "}
             <span className="font-mono font-bold text-white">{exam.code}</span>
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            href={`/admin/exams/${exam.id}/results`}
+            className="rounded-lg border border-slate-600 hover:bg-slate-800 px-3 py-2 text-xs font-semibold"
+          >
+            Laporan Hasil
+          </Link>
           <a
             href={`/api/admin/exams/${exam.id}/export-excel`}
             className="rounded-lg border border-slate-600 hover:bg-slate-800 px-3 py-2 text-xs font-semibold"
@@ -60,7 +66,7 @@ export default async function EditExamPage({ params }: PageProps) {
             href="/admin"
             className="rounded-lg border border-slate-600 hover:bg-slate-800 px-3 py-2 text-sm"
           >
-            ← Kembali ke Dashboard
+            ← Dashboard
           </Link>
         </div>
       </header>

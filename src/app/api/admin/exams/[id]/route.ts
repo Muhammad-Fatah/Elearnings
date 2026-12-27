@@ -189,6 +189,7 @@ export async function PATCH(request: Request, context: RouteContext) {
   const { id } = await context.params;
   const existing = await prisma.exam.findFirst({
     where: { id, authorId: session.userId },
+    include: { _count: { select: { questions: true } } },
   });
   if (!existing) {
     return NextResponse.json(
@@ -201,6 +202,13 @@ export async function PATCH(request: Request, context: RouteContext) {
   const rawStatus = String(body?.status ?? "").toUpperCase();
   if (!["DRAFT", "PUBLISHED", "CLOSED"].includes(rawStatus)) {
     return NextResponse.json({ error: "Status tidak valid." }, { status: 400 });
+  }
+
+  if (rawStatus === "PUBLISHED" && existing._count.questions === 0) {
+    return NextResponse.json(
+      { error: "Paket ujian minimal harus memiliki 1 soal sebelum diterbitkan." },
+      { status: 400 }
+    );
   }
 
   const updated = await prisma.exam.update({

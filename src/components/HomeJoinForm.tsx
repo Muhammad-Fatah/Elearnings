@@ -37,7 +37,7 @@ export default function HomeJoinForm() {
 
       router.push(`/ujian/${encodeURIComponent(cleaned)}`);
     } catch {
-      setError("Gagal terhubung ke server. Periksa koneksi internetmu.");
+      setError("Gagal terhubung ke server. Periksa koneksi internet Anda.");
     } finally {
       setChecking(false);
     }
