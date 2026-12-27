@@ -8,6 +8,7 @@ import type {
   QuestionType,
 } from "@/lib/exam-schema";
 import { getQuestionImages, OPTION_LETTERS } from "@/lib/question-utils";
+import { compressImageIfNeeded } from "@/lib/client-image-compress";
 import ImageCropModal from "@/components/admin/ImageCropModal";
 import QuestionContent from "@/components/QuestionContent";
 
@@ -17,16 +18,6 @@ export type ImageMetaItem = {
   box: number[];
   parts?: ImageMetaPart[];
 };
-
-type AppendStreamEvent =
-  | { type: "progress"; percent?: number; message?: string }
-  | {
-      type: "done";
-      data?: ExamImportPayload;
-      pageImages?: string[];
-      imageMeta?: ImageMetaItem[];
-    }
-  | { type: "error"; error?: string; details?: string[] };
 
 type CropTarget = {
   qIdx: number;
@@ -212,7 +203,11 @@ export default function ExamEditor({
     const patch: Partial<QuestionInput> = { options: nextOpts };
 
     if (curr.questionType === "SINGLE_CHOICE") {
-      patch.answerIndex = Math.min(curr.answerIndex, nextOpts.length - 1);
+      if (optIndex < curr.answerIndex) {
+        patch.answerIndex = curr.answerIndex - 1;
+      } else if (optIndex === curr.answerIndex) {
+        patch.answerIndex = Math.min(curr.answerIndex, nextOpts.length - 1);
+      }
     } else if (curr.questionType === "MULTIPLE_CHOICE") {
       const remapped = curr.answerIndices
         .filter((i) => i !== optIndex)
@@ -281,6 +276,14 @@ export default function ExamEditor({
       [next[index], next[target]] = [next[target], next[index]];
       return next;
     });
+
+    setPreviewMap((prev) => {
+      const next = { ...prev };
+      const temp = Boolean(next[index]);
+      next[index] = Boolean(next[target]);
+      next[target] = temp;
+      return next;
+    });
   }
 
   function deleteQuestion(index: number) {
@@ -290,6 +293,15 @@ export default function ExamEditor({
       questions: prev.questions.filter((_, i) => i !== index),
     }));
     setImageMeta((prev) => prev.filter((_, i) => i !== index));
+    setPreviewMap((prev) => {
+      const next: Record<number, boolean> = {};
+      for (const [k, v] of Object.entries(prev)) {
+        const num = Number(k);
+        if (num < index) next[num] = v;
+        else if (num > index) next[num - 1] = v;
+      }
+      return next;
+    });
   }
 
   async function handleSave(targetStatus: "DRAFT" | "PUBLISHED") {
@@ -325,6 +337,16 @@ export default function ExamEditor({
 
       if (data.id) setCurrentExamId(data.id);
       if (data.code) setCustomCode(data.code);
+      if (Array.isArray(data.questions)) {
+        const savedIds = data.questions as Array<{ id: string; order: number }>;
+        setDraft((prev) => ({
+          ...prev,
+          questions: prev.questions.map((q, idx) => ({
+            ...q,
+            id: savedIds[idx]?.id ?? q.id,
+          })),
+        }));
+      }
       setStatus(targetStatus);
 
       if (targetStatus === "PUBLISHED") {
@@ -351,100 +373,127 @@ export default function ExamEditor({
     }
 
     setAppending(true);
-    setAppendProgress(5);
-    setAppendMessage("Mengunggah file tambahan...");
+    setAppendProgress(4);
+    setAppendMessage("Menyiapkan & mengunggah file tambahan ke server...");
     setAppendError("");
+
+    const mergeIncomingResult = (incoming: {
+      data: ExamImportPayload;
+      pageImages?: string[];
+      imageMeta?: ImageMetaItem[];
+    }) => {
+      const pageOffset = pageImages.length;
+      const newPages = Array.isArray(incoming.pageImages)
+        ? incoming.pageImages
+        : [];
+      const normalizedIncoming = normalizeDraftQuestions(incoming.data);
+      const newMeta =
+        Array.isArray(incoming.imageMeta) &&
+        incoming.imageMeta.length === normalizedIncoming.questions.length
+          ? incoming.imageMeta.map((m) => ({
+              page: m.page > 0 ? m.page + pageOffset : 0,
+              box: m.box,
+              parts: (m.parts ?? []).map((p) => ({
+                page: p.page > 0 ? p.page + pageOffset : 0,
+                box: p.box,
+              })),
+            }))
+          : normalizedIncoming.questions.map(() => ({
+              page: 0,
+              box: [],
+              parts: [],
+            }));
+
+      setDraft((prev) => ({
+        ...prev,
+        questions: [...prev.questions, ...normalizedIncoming.questions],
+      }));
+      setPageImages((prev) => [...prev, ...newPages]);
+      setImageMeta((prev) => [...prev, ...newMeta]);
+      setShowAppendModal(false);
+      setAppendFiles([]);
+      setSaveMessage(
+        `${normalizedIncoming.questions.length} soal tambahan berhasil digabungkan. Jangan lupa klik Simpan Draft atau Publish.`
+      );
+    };
 
     try {
       const formData = new FormData();
-      appendFiles.forEach((f) => formData.append("files", f));
+      for (const f of appendFiles) {
+        const prepared = await compressImageIfNeeded(f);
+        formData.append("files", prepared);
+      }
       formData.append("autoCrop", String(appendAutoCrop));
-      formData.append("createDraft", "false");
+      formData.append("mode", "APPEND_ONLY");
 
-      const res = await fetch("/api/admin/extract", {
+      const res = await fetch("/api/admin/import-jobs", {
         method: "POST",
         body: formData,
       });
 
-      const contentType = res.headers.get("content-type") || "";
-      if (!res.ok || !contentType.includes("application/x-ndjson")) {
-        const errData = await res.json().catch(() => ({}));
-        setAppendError(errData.error || "Gagal memproses file tambahan.");
+      const initData = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setAppendError(initData.error || "Gagal memproses file tambahan.");
         return;
       }
 
-      const reader = res.body?.getReader();
-      if (!reader) {
-        setAppendError("Browser tidak mendukung streaming progres.");
+      if (initData.instant && initData.data) {
+        mergeIncomingResult({
+          data: initData.data as ExamImportPayload,
+          pageImages: initData.pageImages,
+          imageMeta: initData.imageMeta,
+        });
         return;
       }
 
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let finished = false;
+      const jobId = String(initData.jobId ?? "");
+      if (!jobId) {
+        setAppendError("Server tidak mengembalikan ID antrean impor.");
+        return;
+      }
 
-      const handleLine = (line: string) => {
-        const trimmed = line.trim();
-        if (!trimmed) return;
-        let event: AppendStreamEvent;
-        try {
-          event = JSON.parse(trimmed) as AppendStreamEvent;
-        } catch {
+      // Poll status job background setiap 2,5 detik (bebas timeout Cloudflare)
+      while (true) {
+        await new Promise((r) => setTimeout(r, 2500));
+
+        const pollRes = await fetch(
+          `/api/admin/import-jobs/${encodeURIComponent(jobId)}`,
+          { cache: "no-store" }
+        );
+        const snap = await pollRes.json().catch(() => ({}));
+        if (!pollRes.ok) {
+          setAppendError(snap.error || "Gagal memeriksa status impor.");
           return;
         }
 
-        if (event.type === "progress") {
-          setAppendProgress(
-            Math.max(0, Math.min(100, Number(event.percent ?? 0)))
-          );
-          setAppendMessage(event.message || "Memproses...");
-        } else if (event.type === "done" && event.data) {
-          finished = true;
-          const pageOffset = pageImages.length;
-          const newPages = Array.isArray(event.pageImages)
-            ? event.pageImages
-            : [];
-          const newMeta = Array.isArray(event.imageMeta)
-            ? event.imageMeta.map((m) => ({
-                page: m.page > 0 ? m.page + pageOffset : 0,
-                box: m.box,
-                parts: (m.parts ?? []).map((p) => ({
-                  page: p.page > 0 ? p.page + pageOffset : 0,
-                  box: p.box,
-                })),
-              }))
-            : event.data.questions.map(() => ({ page: 0, box: [], parts: [] }));
+        setAppendProgress(Math.max(5, Math.min(100, Number(snap.percent ?? 5))));
+        setAppendMessage(snap.progressMessage || "Memproses di server...");
 
-          const normalizedIncoming = normalizeDraftQuestions(event.data);
-          setDraft((prev) => ({
-            ...prev,
-            questions: [...prev.questions, ...normalizedIncoming.questions],
-          }));
-          setPageImages((prev) => [...prev, ...newPages]);
-          setImageMeta((prev) => [...prev, ...newMeta]);
-          setShowAppendModal(false);
-          setAppendFiles([]);
-          setSaveMessage(
-            `${event.data.questions.length} soal tambahan berhasil digabungkan. Jangan lupa klik Simpan Draft atau Publish.`
-          );
-        } else if (event.type === "error") {
-          finished = true;
-          setAppendError(event.error || "Gagal mengekstrak file tambahan.");
+        if (snap.status === "COMPLETED" && snap.result) {
+          mergeIncomingResult(snap.result);
+          return;
         }
-      };
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-        for (const l of lines) handleLine(l);
-      }
-      if (buffer.trim()) handleLine(buffer);
+        if (snap.status === "PARTIAL_FAILED" && snap.completedChunks > 0) {
+          const finRes = await fetch(
+            `/api/admin/import-jobs/${encodeURIComponent(jobId)}/finalize`,
+            { method: "POST" }
+          );
+          const finData = await finRes.json().catch(() => ({}));
+          if (finRes.ok && finData.result) {
+            mergeIncomingResult(finData.result);
+            return;
+          }
+          setAppendError(
+            snap.errorMessage || "Sebagian halaman gagal diproses."
+          );
+          return;
+        }
 
-      if (!finished) {
-        setAppendError("Koneksi terputus sebelum proses selesai.");
+        if (snap.status === "FAILED" || snap.status === "CANCELLED") {
+          setAppendError(snap.errorMessage || "Gagal mengekstrak file tambahan.");
+          return;
+        }
       }
     } catch {
       setAppendError("Gagal terhubung ke server.");
@@ -589,10 +638,31 @@ export default function ExamEditor({
               <input
                 type="number"
                 min={1}
-                value={draft.meta.durationMinutes}
-                onChange={(e) =>
-                  updateMeta("durationMinutes", Number(e.target.value) || 60)
+                max={300}
+                value={
+                  draft.meta.durationMinutes === 0
+                    ? ""
+                    : draft.meta.durationMinutes
                 }
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === "") {
+                    updateMeta("durationMinutes", 0);
+                    return;
+                  }
+                  const n = Number(val);
+                  if (Number.isFinite(n)) {
+                    updateMeta(
+                      "durationMinutes",
+                      Math.max(0, Math.min(300, Math.round(n)))
+                    );
+                  }
+                }}
+                onBlur={() => {
+                  if (draft.meta.durationMinutes < 1) {
+                    updateMeta("durationMinutes", 60);
+                  }
+                }}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
               />
             </div>
@@ -605,9 +675,20 @@ export default function ExamEditor({
                 min={0}
                 max={100}
                 value={draft.meta.passingGrade}
-                onChange={(e) =>
-                  updateMeta("passingGrade", Number(e.target.value) || 75)
-                }
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === "") {
+                    updateMeta("passingGrade", 0);
+                    return;
+                  }
+                  const n = Number(val);
+                  if (Number.isFinite(n)) {
+                    updateMeta(
+                      "passingGrade",
+                      Math.max(0, Math.min(100, Math.round(n)))
+                    );
+                  }
+                }}
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
               />
             </div>
@@ -1227,6 +1308,7 @@ export default function ExamEditor({
                 onChange={(e) => {
                   setAppendFiles(Array.from(e.target.files || []));
                   setAppendError("");
+                  e.target.value = "";
                 }}
                 className="hidden"
               />

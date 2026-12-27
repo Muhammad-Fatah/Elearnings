@@ -5,8 +5,11 @@ import { getAdminSession } from "@/lib/auth";
 type RouteContext = { params: Promise<{ id: string }> };
 
 function csvCell(val: unknown): string {
-  const s = String(val ?? "");
-  if (/[",\n;]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  let s = String(val ?? "");
+  if (typeof val !== "number" && /^[=+\-@\t\r]/.test(s)) {
+    s = "'" + s;
+  }
+  if (/[",\r\n;]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
 }
 

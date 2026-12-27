@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { GoogleGenAI, Type } from "@google/genai";
+import { PDFDocument } from "pdf-lib";
 import sharp from "sharp";
 import { execFile } from "child_process";
 import { promisify } from "util";
@@ -237,7 +238,7 @@ function canFallbackModel(err: unknown): boolean {
 async function withRetry<T>(
   fn: () => Promise<T>,
   isClosed: () => boolean,
-  maxRetries = 1
+  maxRetries = 3
 ): Promise<T> {
   let lastError: unknown;
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
@@ -671,7 +672,7 @@ function normalizeQuestion(
 async function createDraftExamRecord(
   userId: string,
   payload: ExamImportPayload
-): Promise<{ id: string; code: string }> {
+): Promise<{ id: string; code: string; questionIds: string[] }> {
   const code = crypto.randomBytes(3).toString("hex").toUpperCase();
   const exam = await prisma.exam.create({
     data: {
@@ -693,9 +694,20 @@ async function createDraftExamRecord(
         ),
       },
     },
-    select: { id: true, code: true },
+    select: {
+      id: true,
+      code: true,
+      questions: {
+        orderBy: { order: "asc" },
+        select: { id: true },
+      },
+    },
   });
-  return exam;
+  return {
+    id: exam.id,
+    code: exam.code,
+    questionIds: exam.questions.map((q) => q.id),
+  };
 }
 
 export async function POST(request: Request) {
@@ -812,18 +824,28 @@ export async function POST(request: Request) {
                 ? await createDraftExamRecord(session.userId, validated.data)
                 : null;
 
+              const finalData: ExamImportPayload = draftInfo
+                ? {
+                    ...validated.data,
+                    questions: validated.data.questions.map((q, idx) => ({
+                      ...q,
+                      id: draftInfo.questionIds[idx],
+                    })),
+                  }
+                : validated.data;
+
               send({
                 type: "progress",
                 percent: 100,
-                message: `Selesai instan (0 token AI)! ${validated.data.questions.length} soal${
+                message: `Selesai instan (0 token AI)! ${finalData.questions.length} soal${
                   totalEmbedded > 0 ? ` & ${totalEmbedded} gambar` : ""
                 } terbaca dari template Excel.`,
               });
               send({
                 type: "done",
-                data: validated.data,
+                data: finalData,
                 pageImages: [],
-                imageMeta: validated.data.questions.map(() => ({
+                imageMeta: finalData.questions.map(() => ({
                   page: 0,
                   box: [],
                   parts: [],
@@ -853,6 +875,30 @@ export async function POST(request: Request) {
         percent: 6,
         message: "Menyiapkan seluruh dokumen & halaman untuk dibaca AI...",
       });
+
+      // Cek total halaman visual lebih awal sebelum merender PDF ke gambar (mencegah OOM)
+      let estimatedVisualPages = 0;
+      for (const f of preparedFiles) {
+        if (f.kind === "image") {
+          estimatedVisualPages += 1;
+        } else if (f.kind === "pdf") {
+          try {
+            const pdfDoc = await PDFDocument.load(f.buffer, {
+              ignoreEncryption: true,
+            });
+            estimatedVisualPages += pdfDoc.getPageCount();
+          } catch {
+            // Jika pdf-lib gagal membaca metadata, lanjutkan ke pengecekan setelah pdftoppm
+          }
+        }
+      }
+      if (estimatedVisualPages > MAX_TOTAL_PAGES) {
+        send({
+          type: "error",
+          error: `Total halaman visual (${estimatedVisualPages}) melebihi batas ${MAX_TOTAL_PAGES} halaman per proses. Bagi menjadi dua unggahan lalu gunakan fitur Tambah Soal.`,
+        });
+        return;
+      }
 
       const hiResPages: Buffer[] = [];
       const docParts: Part[] = [];
@@ -1063,7 +1109,7 @@ export async function POST(request: Request) {
         durationMinutes:
           typeof rawMeta.durationMinutes === "number" &&
           rawMeta.durationMinutes > 0
-            ? Math.round(rawMeta.durationMinutes)
+            ? Math.max(1, Math.min(300, Math.round(rawMeta.durationMinutes)))
             : 60,
         passingGrade:
           typeof rawMeta.passingGrade === "number" &&
@@ -1103,14 +1149,24 @@ export async function POST(request: Request) {
         ? await createDraftExamRecord(session.userId, validated.data)
         : null;
 
+      const finalData: ExamImportPayload = draftInfo
+        ? {
+            ...validated.data,
+            questions: validated.data.questions.map((q, idx) => ({
+              ...q,
+              id: draftInfo.questionIds[idx],
+            })),
+          }
+        : validated.data;
+
       send({
         type: "progress",
         percent: 100,
-        message: `Selesai! ${validated.data.questions.length} soal siap diperiksa (${modelUsed}).`,
+        message: `Selesai! ${finalData.questions.length} soal siap diperiksa (${modelUsed}).`,
       });
       send({
         type: "done",
-        data: validated.data,
+        data: finalData,
         pageImages: pageImageUrls,
         imageMeta: mergedQuestions.map((q) => {
           const parts = (q.imageParts ?? []).map((p) => ({

@@ -36,6 +36,13 @@ export async function GET(_request: Request, context: RouteContext) {
     );
   }
 
+  const hydratedQuestions = exam.questions.map(hydrateQuestionFromDb);
+  const maxOptions = Math.min(
+    8,
+    Math.max(5, ...hydratedQuestions.map((q) => q.options.length))
+  );
+  const optionLetters = ["A", "B", "C", "D", "E", "F", "G", "H"];
+
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "CBT-Web";
 
@@ -45,12 +52,12 @@ export async function GET(_request: Request, context: RouteContext) {
     { header: "Tipe Soal", key: "questionType", width: 16 },
     { header: "Topik", key: "topic", width: 22 },
     { header: "Pertanyaan", key: "text", width: 52 },
-    { header: "Opsi A", key: "optA", width: 26 },
-    { header: "Opsi B", key: "optB", width: 26 },
-    { header: "Opsi C", key: "optC", width: 26 },
-    { header: "Opsi D", key: "optD", width: 26 },
-    { header: "Opsi E", key: "optE", width: 22 },
-    { header: "Kunci", key: "answer", width: 12 },
+    ...Array.from({ length: maxOptions }, (_, i) => ({
+      header: `Opsi ${optionLetters[i]}`,
+      key: `opt${optionLetters[i]}`,
+      width: i < 4 ? 26 : 22,
+    })),
+    { header: "Kunci", key: "answer", width: 14 },
     { header: "Pembahasan", key: "explanation", width: 44 },
   ];
 
@@ -63,21 +70,19 @@ export async function GET(_request: Request, context: RouteContext) {
   };
   headerRow.height = 24;
 
-  exam.questions.forEach((rawQ, idx) => {
-    const q = hydrateQuestionFromDb(rawQ);
-    sheet.addRow({
+  hydratedQuestions.forEach((q, idx) => {
+    const rowData: Record<string, string | number> = {
       no: idx + 1,
       questionType: TYPE_LABELS[q.questionType] ?? "PG",
       topic: q.topic,
       text: q.text,
-      optA: q.options[0] ?? "",
-      optB: q.options[1] ?? "",
-      optC: q.options[2] ?? "",
-      optD: q.options[3] ?? "",
-      optE: q.options[4] ?? "",
       answer: formatExcelAnswerKey(q),
       explanation: q.explanation ?? "",
-    });
+    };
+    for (let i = 0; i < maxOptions; i++) {
+      rowData[`opt${optionLetters[i]}`] = q.options[i] ?? "";
+    }
+    sheet.addRow(rowData);
   });
 
   sheet.eachRow((row, rowNumber) => {

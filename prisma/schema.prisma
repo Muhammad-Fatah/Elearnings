@@ -9,12 +9,13 @@ datasource db {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
+  id           String      @id @default(cuid())
+  email        String      @unique
   passwordHash String
   name         String
   exams        Exam[]
-  createdAt    DateTime @default(now())
+  importJobs   ImportJob[]
+  createdAt    DateTime    @default(now())
 }
 
 model Exam {
@@ -68,5 +69,53 @@ model Attempt {
   tabSwitchCount Int       @default(0)
   startedAt      DateTime  @default(now())
   submittedAt    DateTime?
+}
+
+model ImportJob {
+  id                String        @id @default(cuid())
+  authorId          String
+  author            User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  examId            String?
+  mode              String        @default("CREATE_DRAFT") // CREATE_DRAFT | APPEND_ONLY
+  status            String        @default("PENDING") // PENDING | EXTRACTING_KEY | PROCESSING | COMPLETED | PARTIAL_FAILED | FAILED | CANCELLED
+  note              String        @default("")
+  autoCrop          Boolean       @default(true)
+  totalPages        Int           @default(0)
+  totalChunks       Int           @default(0)
+  completedChunks   Int           @default(0)
+  failedChunks      Int           @default(0)
+  extractedCount    Int           @default(0)
+  progressMessage   String        @default("Menunggu antrean...")
+  answerKeyText     String?
+  filesManifestJson String        @default("[]")
+  pageImagesJson    String        @default("[]")
+  mergedResultJson  String?
+  errorMessage      String?
+  chunks            ImportChunk[]
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @default(now()) @updatedAt
+  finishedAt        DateTime?
+}
+
+model ImportChunk {
+  id             String    @id @default(cuid())
+  jobId          String
+  job            ImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  chunkIndex     Int
+  label          String
+  startPage      Int
+  endPage        Int
+  overlapPage    Int?
+  sourceSpecJson String    @default("{}")
+  status         String    @default("PENDING") // PENDING | PROCESSING | COMPLETED | FAILED
+  attempts       Int       @default(0)
+  modelUsed      String?
+  questionCount  Int       @default(0)
+  resultJson     String?
+  errorMessage   String?
+  startedAt      DateTime?
+  finishedAt     DateTime?
+
+  @@unique([jobId, chunkIndex])
 }
 

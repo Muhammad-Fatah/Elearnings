@@ -106,7 +106,43 @@ export async function PUT(request: Request, context: RouteContext) {
     const { meta, questions } = parsed.data;
 
     const updated = await prisma.$transaction(async (tx) => {
-      await tx.question.deleteMany({ where: { examId: id } });
+      const existingQuestions = await tx.question.findMany({
+        where: { examId: id },
+        select: { id: true },
+      });
+      const existingIdSet = new Set(existingQuestions.map((q) => q.id));
+      const keptIds = new Set<string>();
+
+      for (let idx = 0; idx < questions.length; idx++) {
+        const q = questions[idx];
+        const serialized = serializeQuestionForDb(q, idx + 1);
+
+        if (q.id && existingIdSet.has(q.id) && !keptIds.has(q.id)) {
+          keptIds.add(q.id);
+          await tx.question.update({
+            where: { id: q.id },
+            data: serialized,
+          });
+        } else {
+          const created = await tx.question.create({
+            data: {
+              examId: id,
+              ...serialized,
+            },
+            select: { id: true },
+          });
+          keptIds.add(created.id);
+        }
+      }
+
+      const idsToDelete = [...existingIdSet].filter(
+        (qid) => !keptIds.has(qid)
+      );
+      if (idsToDelete.length > 0) {
+        await tx.question.deleteMany({
+          where: { id: { in: idsToDelete }, examId: id },
+        });
+      }
 
       return tx.exam.update({
         where: { id },
@@ -122,13 +158,16 @@ export async function PUT(request: Request, context: RouteContext) {
           mode: meta.mode,
           status,
           isActive: status === "PUBLISHED",
+        },
+        select: {
+          id: true,
+          code: true,
+          status: true,
           questions: {
-            create: questions.map((q, idx) =>
-              serializeQuestionForDb(q, idx + 1)
-            ),
+            orderBy: { order: "asc" },
+            select: { id: true, order: true },
           },
         },
-        select: { id: true, code: true, status: true },
       });
     });
 

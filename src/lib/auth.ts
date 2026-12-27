@@ -10,8 +10,22 @@ export interface AdminSession {
 }
 
 function getSecretKey() {
-  const secret = process.env.JWT_SECRET || "dev-secret-ganti-minimal-32-karakter";
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error(
+        "JWT_SECRET wajib diatur di environment variable saat mode production."
+      );
+    }
+    return new TextEncoder().encode("dev-secret-ganti-minimal-32-karakter");
+  }
   return new TextEncoder().encode(secret);
+}
+
+function shouldUseSecureCookie() {
+  if (process.env.COOKIE_SECURE === "false") return false;
+  if (process.env.COOKIE_SECURE === "true") return true;
+  return process.env.NODE_ENV === "production";
 }
 
 export async function createSession(session: AdminSession) {
@@ -25,7 +39,7 @@ export async function createSession(session: AdminSession) {
   cookieStore.set(COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: shouldUseSecureCookie(),
     path: "/",
     maxAge: 60 * 60 * 24 * 7,
   });

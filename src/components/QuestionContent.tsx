@@ -53,7 +53,10 @@ function renderInlineRichText(input: string): string {
 
       return escapeHtml(segment)
         .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-        .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
+        .replace(
+          /(^|[^*])\*([^\s*](?:[^*\n]*?[^\s*])?)\*(?!\*)/g,
+          "$1<em>$2</em>"
+        );
     })
     .join("");
 }
@@ -72,13 +75,99 @@ function isTableSeparator(line: string): boolean {
   return cells.length > 0 && cells.every((c) => /^\s*:?-{2,}:?\s*$/.test(c));
 }
 
+function hasUnescapedPipeOutsideMath(line: string): boolean {
+  let inDisplayMath = false;
+  let inInlineMath = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    const next = line[i + 1];
+
+    if (ch === "\\" && next !== undefined) {
+      i++;
+      continue;
+    }
+
+    if (ch === "$" && next === "$") {
+      inDisplayMath = !inDisplayMath;
+      i++;
+      continue;
+    }
+
+    if (!inDisplayMath && ch === "$") {
+      inInlineMath = !inInlineMath;
+      continue;
+    }
+
+    if (!inDisplayMath && !inInlineMath && ch === "|") {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 function splitTableRow(line: string): string[] {
-  return line
-    .trim()
-    .replace(/^\|/, "")
-    .replace(/\|$/, "")
-    .split("|")
-    .map((cell) => cell.trim());
+  const trimmed = line.trim();
+  const cells: string[] = [];
+  let current = "";
+  let inDisplayMath = false;
+  let inInlineMath = false;
+
+  for (let i = 0; i < trimmed.length; i++) {
+    const ch = trimmed[i];
+    const next = trimmed[i + 1];
+
+    if (ch === "\\" && next === "|") {
+      current += "|";
+      i++;
+      continue;
+    }
+
+    if (ch === "\\" && next === "$") {
+      current += "\\$";
+      i++;
+      continue;
+    }
+
+    if (ch === "$" && next === "$") {
+      inDisplayMath = !inDisplayMath;
+      current += "$$";
+      i++;
+      continue;
+    }
+
+    if (!inDisplayMath && ch === "$") {
+      inInlineMath = !inInlineMath;
+      current += "$";
+      continue;
+    }
+
+    if (!inDisplayMath && !inInlineMath && ch === "|") {
+      cells.push(current.trim());
+      current = "";
+      continue;
+    }
+
+    current += ch;
+  }
+
+  cells.push(current.trim());
+
+  // Hapus sel kosong di tepi jika baris diawali/diakhiri tanda pipe "|"
+  if (trimmed.startsWith("|") && cells.length > 0 && cells[0] === "") {
+    cells.shift();
+  }
+  if (
+    trimmed.endsWith("|") &&
+    !trimmed.endsWith("\\|") &&
+    cells.length > 0 &&
+    cells[cells.length - 1] === ""
+  ) {
+    cells.pop();
+  }
+
+  return cells;
 }
 
 function parseBlocks(content: string): Block[] {
@@ -99,7 +188,7 @@ function parseBlocks(content: string): Block[] {
     const nextLine = rawLines[i + 1];
 
     if (
-      line.includes("|") &&
+      hasUnescapedPipeOutsideMath(line) &&
       nextLine !== undefined &&
       isTableSeparator(nextLine)
     ) {
@@ -107,7 +196,11 @@ function parseBlocks(content: string): Block[] {
       const headers = splitTableRow(line);
       const rows: string[][] = [];
       i += 2;
-      while (i < rawLines.length && rawLines[i].trim().includes("|")) {
+      while (
+        i < rawLines.length &&
+        rawLines[i].trim() !== "" &&
+        hasUnescapedPipeOutsideMath(rawLines[i])
+      ) {
         rows.push(splitTableRow(rawLines[i]));
         i++;
       }

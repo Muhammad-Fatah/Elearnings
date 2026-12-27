@@ -202,6 +202,8 @@ type ColumnMap = {
   optD: number;
   optE: number;
   optF: number;
+  optG: number;
+  optH: number;
   answer: number;
   explanation: number;
 };
@@ -236,6 +238,8 @@ function detectTemplateColumns(headers: string[]): ColumnMap | null {
     optD: findCol(["opsid", "pilihand", "pernyataan4", "d", "optiond"]),
     optE: findCol(["opsie", "pilihane", "pernyataan5", "e", "optione"]),
     optF: findCol(["opsif", "pilihanf", "pernyataan6", "f", "optionf"]),
+    optG: findCol(["opsig", "pilihang", "pernyataan7", "g", "optiong"]),
+    optH: findCol(["opsih", "pilihanh", "pernyataan8", "h", "optionh"]),
     answer,
     explanation: findCol(["pembahasan", "penjelasan", "explanation"]),
   };
@@ -314,24 +318,31 @@ export async function parseSpreadsheetFile(
     return { isTemplate: false, markdownText: "" };
   }
 
-  const readSheetRows = (ws: ExcelJS.Worksheet): string[][] => {
-    const out: string[][] = [];
-    ws.eachRow({ includeEmpty: false }, (row) => {
+  const readSheetRowsWithNumbers = (
+    ws: ExcelJS.Worksheet
+  ): Array<{ rowNumber: number; values: string[] }> => {
+    const out: Array<{ rowNumber: number; values: string[] }> = [];
+    ws.eachRow({ includeEmpty: false }, (row, rowNumber) => {
       const vals: string[] = [];
       const colCount = Math.max(row.cellCount, ws.columnCount);
       for (let c = 1; c <= colCount; c++) {
         vals.push(cellToString(row.getCell(c).value));
       }
-      if (vals.some((v) => v.length > 0)) out.push(vals);
+      if (vals.some((v) => v.length > 0)) {
+        out.push({ rowNumber, values: vals });
+      }
     });
     return out;
   };
 
-  const primaryRows = readSheetRows(primarySheet);
+  const primaryEntries = readSheetRowsWithNumbers(primarySheet);
   const colMap =
-    primaryRows.length >= 2 ? detectTemplateColumns(primaryRows[0]) : null;
+    primaryEntries.length >= 2
+      ? detectTemplateColumns(primaryEntries[0].values)
+      : null;
 
   if (colMap) {
+    const headerRowNumber = primaryEntries[0].rowNumber;
     const rowImages = new Map<number, string[]>();
     let embeddedImageCount = 0;
 
@@ -340,7 +351,7 @@ export async function parseSpreadsheetFile(
         const media = workbook.getImage(Number(imgRef.imageId));
         if (!media?.buffer) continue;
         const rowIndex1Based = Math.floor(imgRef.range.tl.nativeRow) + 1;
-        if (rowIndex1Based <= 1) continue;
+        if (rowIndex1Based <= headerRowNumber) continue;
 
         const webpBuf = await sharp(Buffer.from(media.buffer))
           .resize({ width: 1200, withoutEnlargement: true })
@@ -360,24 +371,11 @@ export async function parseSpreadsheetFile(
       }
     }
 
-    const rowNumbers: number[] = [];
-    primarySheet.eachRow({ includeEmpty: false }, (row, rowNumber) => {
-      if (rowNumber === 1) return;
-      const colCount = Math.max(row.cellCount, primarySheet.columnCount);
-      let hasContent = false;
-      for (let c = 1; c <= colCount; c++) {
-        if (cellToString(row.getCell(c).value).length > 0) {
-          hasContent = true;
-          break;
-        }
-      }
-      if (hasContent) rowNumbers.push(rowNumber);
-    });
-
+    const dataEntries = primaryEntries.slice(1);
     const questions = buildQuestionsFromRows(
-      primaryRows.slice(1),
+      dataEntries.map((e) => e.values),
       colMap,
-      rowNumbers,
+      dataEntries.map((e) => e.rowNumber),
       rowImages
     );
 
@@ -393,7 +391,10 @@ export async function parseSpreadsheetFile(
 
   const parts: string[] = [];
   for (const ws of workbook.worksheets) {
-    const md = rowsToMarkdown(ws.name, readSheetRows(ws));
+    const md = rowsToMarkdown(
+      ws.name,
+      readSheetRowsWithNumbers(ws).map((e) => e.values)
+    );
     if (md) parts.push(md);
   }
   return {
@@ -419,6 +420,8 @@ function buildQuestionsFromRows(
       colMap.optD >= 0 ? row[colMap.optD] : "",
       colMap.optE >= 0 ? row[colMap.optE] : "",
       colMap.optF >= 0 ? row[colMap.optF] : "",
+      colMap.optG >= 0 ? row[colMap.optG] : "",
+      colMap.optH >= 0 ? row[colMap.optH] : "",
     ]
       .map((o) => (o ?? "").trim())
       .filter((o) => o.length > 0);

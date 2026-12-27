@@ -1,20 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { examImportSchema, type ExamImportPayload } from "@/lib/exam-schema";
-import { splitPdfIfNeeded } from "@/lib/pdf-chunker";
+import { compressImageIfNeeded } from "@/lib/client-image-compress";
 import ExamEditor, { type ImageMetaItem } from "@/components/admin/ExamEditor";
-
-const MAX_PAGES_PER_BATCH = 15;
-
-const EXTRACT_STAGES = [
-  { label: "Siapkan File", min: 1, done: 15 },
-  { label: "Baca Dokumen", min: 15, done: 73 },
-  { label: "Deteksi Gambar", min: 73, done: 90 },
-  { label: "Potong Gambar", min: 90, done: 96 },
-  { label: "Simpan Draft", min: 96, done: 100 },
-];
 
 type UploadItem = {
   id: string;
@@ -22,42 +12,72 @@ type UploadItem = {
   role: "soal" | "kunci";
 };
 
-type ExtractBatch = {
+type JobChunkStatus = {
+  id: string;
+  chunkIndex: number;
   label: string;
-  items: { file: File; role: "soal" | "kunci" }[];
+  startPage: number;
+  endPage: number;
+  status: "PENDING" | "PROCESSING" | "COMPLETED" | "FAILED";
+  attempts: number;
+  modelUsed: string | null;
+  questionCount: number;
+  errorMessage: string | null;
 };
 
-type BatchResult = {
+type JobResultPayload = {
   data: ExamImportPayload;
   pageImages: string[];
   imageMeta: ImageMetaItem[];
   draftExamId: string | null;
-  draftCode: string;
+  draftCode: string | null;
+  usedAi: boolean;
 };
 
-type StreamEvent =
-  | { type: "progress"; percent?: number; message?: string }
-  | {
-      type: "done";
-      data?: ExamImportPayload;
-      pageImages?: string[];
-      imageMeta?: ImageMetaItem[];
-      draftExamId?: string | null;
-      draftCode?: string | null;
-      usedAi?: boolean;
-    }
-  | { type: "error"; error?: string; details?: string[] };
+type ImportJobSnapshot = {
+  id: string;
+  examId: string | null;
+  mode: string;
+  status:
+    | "PENDING"
+    | "EXTRACTING_KEY"
+    | "PROCESSING"
+    | "COMPLETED"
+    | "PARTIAL_FAILED"
+    | "FAILED"
+    | "CANCELLED";
+  percent: number;
+  totalPages: number;
+  totalChunks: number;
+  completedChunks: number;
+  failedChunks: number;
+  extractedCount: number;
+  progressMessage: string;
+  errorMessage: string | null;
+  chunks: JobChunkStatus[];
+  result: JobResultPayload | null;
+};
 
-export default function ImportClient() {
+interface Props {
+  initialJobId?: string;
+}
+
+export default function ImportClient({ initialJobId = "" }: Props) {
   const [mode, setMode] = useState<"auto" | "json">("auto");
 
-  // State Mode Otomatis (1 Wadah: PDF + Multi-Foto + Excel)
+  // State Mode Otomatis (Async Job Queue)
   const [uploadItems, setUploadItems] = useState<UploadItem[]>([]);
   const [note, setNote] = useState("");
   const [autoCrop, setAutoCrop] = useState(true);
-  const [extracting, setExtracting] = useState(false);
-  const [progressPercent, setProgressPercent] = useState(0);
-  const [progressMessage, setProgressMessage] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [uploadStatusText, setUploadStatusText] = useState("");
+
+  // State Background Job Polling
+  const [activeJobId, setActiveJobId] = useState<string>(initialJobId);
+  const [jobSnapshot, setJobSnapshot] = useState<ImportJobSnapshot | null>(
+    null
+  );
+  const [jobActionBusy, setJobActionBusy] = useState(false);
 
   // State Mode Cadangan (Paste JSON)
   const [rawJson, setRawJson] = useState("");
@@ -69,6 +89,90 @@ export default function ImportClient() {
   const [pageImages, setPageImages] = useState<string[]>([]);
   const [imageMeta, setImageMeta] = useState<ImageMetaItem[]>([]);
 
+  const syncUrlJobParam = useCallback((jobId: string | null) => {
+    try {
+      const url = new URL(window.location.href);
+      if (jobId) {
+        url.searchParams.set("job", jobId);
+      } else {
+        url.searchParams.delete("job");
+      }
+      window.history.replaceState(null, "", url.pathname + url.search);
+    } catch {
+      // Abaikan jika browser membatasi history API
+    }
+  }, []);
+
+  const applyResultToEditor = useCallback(
+    (res: JobResultPayload) => {
+      setDraft(res.data);
+      setDraftExamId(res.draftExamId ?? null);
+      setDraftCode(res.draftCode ?? "");
+      setPageImages(Array.isArray(res.pageImages) ? res.pageImages : []);
+      setImageMeta(Array.isArray(res.imageMeta) ? res.imageMeta : []);
+      setActiveJobId("");
+      setJobSnapshot(null);
+      syncUrlJobParam(null);
+    },
+    [syncUrlJobParam]
+  );
+
+  // Polling status job dari server setiap 2,5 detik (bebas timeout Cloudflare!)
+  useEffect(() => {
+    if (!activeJobId) return;
+
+    let cancelled = false;
+    let timerId: number | null = null;
+
+    const poll = async () => {
+      try {
+        const res = await fetch(
+          `/api/admin/import-jobs/${encodeURIComponent(activeJobId)}`,
+          { cache: "no-store" }
+        );
+        const data = await res.json().catch(() => ({}));
+        if (cancelled) return;
+
+        if (!res.ok) {
+          setParseErrors([data.error || "Gagal memuat status proses impor."]);
+          setActiveJobId("");
+          setJobSnapshot(null);
+          syncUrlJobParam(null);
+          return;
+        }
+
+        const snap = data as ImportJobSnapshot;
+        setJobSnapshot(snap);
+
+        if (snap.status === "COMPLETED" && snap.result) {
+          applyResultToEditor(snap.result);
+          return;
+        }
+
+        const isRunning =
+          snap.status === "PENDING" ||
+          snap.status === "EXTRACTING_KEY" ||
+          snap.status === "PROCESSING";
+
+        if (isRunning && !cancelled) {
+          timerId = window.setTimeout(poll, 2500);
+        }
+      } catch {
+        // Jaringan klien sempat putus — tetap coba poll lagi 4 detik kemudian
+        if (!cancelled) {
+          timerId = window.setTimeout(poll, 4000);
+        }
+      }
+    };
+
+    void poll();
+
+    return () => {
+      cancelled = true;
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
+  }, [activeJobId, applyResultToEditor, syncUrlJobParam]);
+
   function handleAddFiles(fileList: FileList | null) {
     if (!fileList || fileList.length === 0) return;
     const incoming = Array.from(fileList).map((file, idx) => ({
@@ -76,7 +180,7 @@ export default function ImportClient() {
       file,
       role: "soal" as const,
     }));
-    setUploadItems((prev) => [...prev, ...incoming].slice(0, 25));
+    setUploadItems((prev) => [...prev, ...incoming].slice(0, 50));
     setParseErrors([]);
   }
 
@@ -104,90 +208,6 @@ export default function ImportClient() {
     setUploadItems((prev) => prev.filter((_, i) => i !== index));
   }
 
-  async function runSingleBatch(
-    batch: ExtractBatch,
-    createDraft: boolean,
-    onProgress: (percent: number, message: string) => void
-  ): Promise<BatchResult> {
-    const formData = new FormData();
-    batch.items.forEach((item) => formData.append("files", item.file));
-    formData.append(
-      "fileRoles",
-      JSON.stringify(batch.items.map((i) => i.role))
-    );
-    formData.append("autoCrop", String(autoCrop));
-    formData.append("createDraft", String(createDraft));
-    if (note.trim()) formData.append("note", note.trim());
-
-    const res = await fetch("/api/admin/extract", {
-      method: "POST",
-      body: formData,
-    });
-
-    const contentType = res.headers.get("content-type") || "";
-    if (!res.ok || !contentType.includes("application/x-ndjson")) {
-      const data = await res.json().catch(() => ({}));
-      const list = [data.error || "Gagal memproses file."];
-      if (Array.isArray(data.details)) list.push(...data.details);
-      throw list;
-    }
-
-    const reader = res.body?.getReader();
-    if (!reader) {
-      throw ["Browser tidak mendukung pembacaan progres secara langsung."];
-    }
-
-    const decoder = new TextDecoder();
-    let buffer = "";
-    let result: BatchResult | null = null;
-    let streamErrors: string[] | null = null;
-
-    const handleLine = (line: string) => {
-      const trimmed = line.trim();
-      if (!trimmed) return;
-      let event: StreamEvent;
-      try {
-        event = JSON.parse(trimmed) as StreamEvent;
-      } catch {
-        return;
-      }
-
-      if (event.type === "progress") {
-        const pct = Math.max(0, Math.min(100, Number(event.percent ?? 0)));
-        onProgress(pct, event.message || "Memproses...");
-      } else if (event.type === "done" && event.data) {
-        result = {
-          data: event.data,
-          pageImages: Array.isArray(event.pageImages) ? event.pageImages : [],
-          imageMeta: Array.isArray(event.imageMeta) ? event.imageMeta : [],
-          draftExamId: event.draftExamId ?? null,
-          draftCode: event.draftCode ?? "",
-        };
-      } else if (event.type === "error") {
-        const list = [event.error || "Gagal memproses file."];
-        if (Array.isArray(event.details)) list.push(...event.details);
-        streamErrors = list;
-      }
-    };
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? "";
-      for (const line of lines) handleLine(line);
-    }
-
-    if (buffer.trim()) handleLine(buffer);
-
-    if (streamErrors) throw streamErrors;
-    if (!result) {
-      throw ["Koneksi terputus sebelum proses selesai. Coba ulangi unggahan."];
-    }
-    return result;
-  }
-
   async function handleAutoExtract() {
     if (uploadItems.length === 0) {
       setParseErrors([
@@ -196,113 +216,133 @@ export default function ImportClient() {
       return;
     }
 
-    setExtracting(true);
-    setProgressPercent(2);
-    setProgressMessage("Memeriksa jumlah halaman dokumen...");
+    setUploading(true);
+    setUploadStatusText("Menyiapkan & mengompresi foto jika diperlukan...");
     setParseErrors([]);
 
     try {
-      // 1. Cek apakah ada PDF lembar soal yang perlu dipecah per 15 halaman
-      const soalItems = uploadItems.filter((i) => i.role === "soal");
-      const kunciItems = uploadItems.filter((i) => i.role === "kunci");
+      const formData = new FormData();
 
-      const expandedSoal: {
-        file: File;
-        role: "soal";
-        label: string;
-        wasSplit: boolean;
-      }[] = [];
-
-      for (const item of soalItems) {
-        const chunks = await splitPdfIfNeeded(item.file, MAX_PAGES_PER_BATCH);
-        for (const chunk of chunks) {
-          expandedSoal.push({
-            file: chunk.file,
-            role: "soal",
-            label:
-              chunk.totalParts > 1
-                ? `hal. ${chunk.startPage}–${chunk.endPage}`
-                : item.file.name,
-            wasSplit: chunk.totalParts > 1,
-          });
-        }
+      for (let i = 0; i < uploadItems.length; i++) {
+        const item = uploadItems[i];
+        const prepared = await compressImageIfNeeded(item.file);
+        formData.append("files", prepared);
       }
 
-      const needsMultiBatch = expandedSoal.some((c) => c.wasSplit);
-      const batches: ExtractBatch[] = needsMultiBatch
-        ? expandedSoal.map((chunk, idx) => ({
-            label: `Bagian ${idx + 1}/${expandedSoal.length} (${chunk.label})`,
-            items: [
-              { file: chunk.file, role: "soal" },
-              ...kunciItems.map((k) => ({ file: k.file, role: k.role })),
-            ],
-          }))
-        : [
-            {
-              label: "",
-              items: uploadItems.map((i) => ({ file: i.file, role: i.role })),
-            },
-          ];
+      formData.append(
+        "fileRoles",
+        JSON.stringify(uploadItems.map((i) => i.role))
+      );
+      formData.append("autoCrop", String(autoCrop));
+      formData.append("mode", "CREATE_DRAFT");
+      if (note.trim()) formData.append("note", note.trim());
 
-      // 2. Jalankan ekstraksi berurutan per batch
-      const results: BatchResult[] = [];
-      const totalBatches = batches.length;
+      setUploadStatusText("Mengunggah file ke server...");
 
-      for (let i = 0; i < totalBatches; i++) {
-        const batch = batches[i];
-        const prefix = totalBatches > 1 ? `[${batch.label}] ` : "";
-        setProgressMessage(`${prefix}Mengunggah ke server...`);
+      const res = await fetch("/api/admin/import-jobs", {
+        method: "POST",
+        body: formData,
+      });
 
-        const batchResult = await runSingleBatch(
-          batch,
-          totalBatches === 1, // Hanya buat draft DB otomatis jika 1 batch
-          (batchPct, msg) => {
-            const overall = Math.round(
-              ((i + batchPct / 100) / totalBatches) * 100
-            );
-            setProgressPercent(Math.max(2, Math.min(99, overall)));
-            setProgressMessage(`${prefix}${msg}`);
-          }
-        );
-
-        results.push(batchResult);
-
-        if (i < totalBatches - 1) {
-          setProgressMessage(`Jeda aman 4 detik sebelum bagian ${i + 2}/${totalBatches}...`);
-          await new Promise((resolve) => setTimeout(resolve, 4000));
-        }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const list = [data.error || "Gagal memulai proses impor soal."];
+        if (Array.isArray(data.details)) list.push(...data.details);
+        setParseErrors(list);
+        return;
       }
 
-      
+      if (data.instant && data.data) {
+        applyResultToEditor({
+          data: data.data as ExamImportPayload,
+          pageImages: Array.isArray(data.pageImages) ? data.pageImages : [],
+          imageMeta: Array.isArray(data.imageMeta) ? data.imageMeta : [],
+          draftExamId: data.draftExamId ?? null,
+          draftCode: data.draftCode ?? null,
+          usedAi: false,
+        });
+        return;
+      }
 
-      // 3. Gabungkan seluruh hasil batch menjadi 1 paket utuh di Editor
-      const first = results[0];
-      const mergedDraft: ExamImportPayload =
-        results.length === 1
-          ? first.data
-          : {
-              ...first.data,
-              questions: results.flatMap((r) => r.data.questions),
-            };
-
-      setProgressPercent(100);
-      setDraft(mergedDraft);
-      setDraftExamId(results.length === 1 ? first.draftExamId : null);
-      setDraftCode(results.length === 1 ? first.draftCode : "");
-      setPageImages(results.flatMap((r) => r.pageImages));
-      setImageMeta(results.flatMap((r) => r.imageMeta));
-    } catch (err) {
-      if (Array.isArray(err)) {
-        setParseErrors(err.map(String));
+      if (data.jobId) {
+        setJobSnapshot(null);
+        setActiveJobId(String(data.jobId));
+        syncUrlJobParam(String(data.jobId));
       } else {
-        setParseErrors([
-          err instanceof Error
-            ? err.message
-            : "Gagal terhubung ke server saat memproses file.",
-        ]);
+        setParseErrors(["Server tidak mengembalikan ID antrean impor."]);
       }
+    } catch {
+      setParseErrors([
+        "Gagal terhubung ke server saat mengunggah file. Periksa koneksi internet Anda.",
+      ]);
     } finally {
-      setExtracting(false);
+      setUploading(false);
+      setUploadStatusText("");
+    }
+  }
+
+  async function handleRetryFailedChunks() {
+    if (!activeJobId || jobActionBusy) return;
+    setJobActionBusy(true);
+    setParseErrors([]);
+    try {
+      const res = await fetch(
+        `/api/admin/import-jobs/${encodeURIComponent(activeJobId)}/retry`,
+        { method: "POST" }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setParseErrors([data.error || "Gagal mengulang bagian yang gagal."]);
+        return;
+      }
+      // Paksa efek polling mulai ulang
+      const id = activeJobId;
+      setActiveJobId("");
+      setTimeout(() => setActiveJobId(id), 50);
+    } catch {
+      setParseErrors(["Gagal terhubung ke server."]);
+    } finally {
+      setJobActionBusy(false);
+    }
+  }
+
+  async function handleOpenPartialResult() {
+    if (!activeJobId || jobActionBusy) return;
+    setJobActionBusy(true);
+    setParseErrors([]);
+    try {
+      const res = await fetch(
+        `/api/admin/import-jobs/${encodeURIComponent(activeJobId)}/finalize`,
+        { method: "POST" }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.result) {
+        setParseErrors([data.error || "Gagal membuka hasil sebagian."]);
+        return;
+      }
+      applyResultToEditor(data.result as JobResultPayload);
+    } catch {
+      setParseErrors(["Gagal terhubung ke server."]);
+    } finally {
+      setJobActionBusy(false);
+    }
+  }
+
+  async function handleCancelJob() {
+    if (!activeJobId || jobActionBusy) return;
+    setJobActionBusy(true);
+    try {
+      await fetch(
+        `/api/admin/import-jobs/${encodeURIComponent(activeJobId)}/cancel`,
+        { method: "POST" }
+      );
+    } catch {
+      // Abaikan error network saat cancel
+    } finally {
+      setActiveJobId("");
+      setJobSnapshot(null);
+      syncUrlJobParam(null);
+      setJobActionBusy(false);
     }
   }
 
@@ -343,14 +383,23 @@ export default function ImportClient() {
     setDraft(result.data);
   }
 
+  const isJobRunning =
+    Boolean(activeJobId) &&
+    (!jobSnapshot ||
+      jobSnapshot.status === "PENDING" ||
+      jobSnapshot.status === "EXTRACTING_KEY" ||
+      jobSnapshot.status === "PROCESSING");
+
+  const isBusy = uploading || Boolean(activeJobId);
+
   return (
     <main className="min-h-screen bg-slate-100 pb-16">
       <header className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="font-bold text-lg">Buat Paket Soal CBT</h1>
           <p className="text-xs text-slate-300">
-            Satu wadah untuk unggah PDF, rangkaian foto lembar soal, atau Excel
-            menjadi paket CBT siap dibagikan.
+            Mendukung PDF tebal hingga 100 halaman, multi-foto, dan Excel —
+            diproses bertahap di server (tahan putus &amp; aman di-refresh).
           </p>
         </div>
         <Link
@@ -364,274 +413,408 @@ export default function ImportClient() {
       <div className="max-w-5xl mx-auto p-6 space-y-6">
         {!draft ? (
           <section className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-            <div className="flex items-center justify-between border-b border-slate-200 flex-wrap gap-2">
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={extracting}
-                  onClick={() => {
-                    setMode("auto");
-                    setParseErrors([]);
-                  }}
-                  className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition cursor-pointer disabled:opacity-50 ${
-                    mode === "auto"
-                      ? "border-blue-700 text-blue-700"
-                      : "border-transparent text-slate-500 hover:text-slate-800"
-                  }`}
-                >
-                  Upload PDF / Foto / Excel
-                </button>
-                <button
-                  type="button"
-                  disabled={extracting}
-                  onClick={() => {
-                    setMode("json");
-                    setParseErrors([]);
-                  }}
-                  className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition cursor-pointer disabled:opacity-50 ${
-                    mode === "json"
-                      ? "border-blue-700 text-blue-700"
-                      : "border-transparent text-slate-500 hover:text-slate-800"
-                  }`}
-                >
-                  Import JSON (Cadangan)
-                </button>
-              </div>
-
-              <a
-                href="/api/admin/template-excel"
-                className="mb-2 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-3 py-1.5 text-xs font-semibold"
-              >
-                ↓ Download Template Excel (Instan, 0 Token AI)
-              </a>
-            </div>
-
-            {mode === "auto" ? (
+            {/* PANEL PEMANTAUAN JOB BACKGROUND */}
+            {activeJobId ? (
               <div className="space-y-4">
-                <label
-                  className={`block border-2 border-dashed rounded-xl p-8 text-center transition bg-slate-50 ${
-                    extracting
-                      ? "border-slate-200 opacity-60 cursor-not-allowed"
-                      : "border-slate-300 hover:border-blue-500 cursor-pointer"
-                  }`}
-                >
-                  <input
-                    type="file"
-                    multiple
-                    disabled={extracting}
-                    accept=".pdf,.jpg,.jpeg,.png,.webp,.xlsx,.csv,application/pdf,image/jpeg,image/png,image/webp"
-                    onChange={(e) => {
-                      handleAddFiles(e.target.files);
-                      e.target.value = "";
-                    }}
-                    className="hidden"
-                  />
-                  <p className="font-semibold text-slate-800">
-                    Klik untuk memilih PDF, beberapa foto lembar soal, atau file
-                    Excel
+                <div className="flex items-start justify-between gap-3 flex-wrap">
+                  <div>
+                    <h2 className="font-bold text-slate-900 text-base">
+                      {jobSnapshot?.status === "PARTIAL_FAILED"
+                        ? "Sebagian Bagian Gagal Diproses"
+                        : jobSnapshot?.status === "FAILED"
+                          ? "Proses Ekstraksi Gagal"
+                          : jobSnapshot?.status === "CANCELLED"
+                            ? "Proses Dibatalkan"
+                            : "Memproses Dokumen di Server..."}
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {jobSnapshot
+                        ? `${
+                            jobSnapshot.totalPages > 0
+                              ? `${jobSnapshot.totalPages} halaman • `
+                              : ""
+                          }${jobSnapshot.completedChunks}/${jobSnapshot.totalChunks} bagian selesai • ${jobSnapshot.extractedCount} soal tersimpan sementara`
+                        : "Menghubungkan ke status antrean server..."}
+                    </p>
+                  </div>
+
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-bold ${
+                      jobSnapshot?.status === "PARTIAL_FAILED"
+                        ? "bg-amber-100 text-amber-900"
+                        : jobSnapshot?.status === "FAILED"
+                          ? "bg-red-100 text-red-800"
+                          : jobSnapshot?.status === "CANCELLED"
+                            ? "bg-slate-200 text-slate-700"
+                            : "bg-blue-100 text-blue-800"
+                    }`}
+                  >
+                    {jobSnapshot?.percent ?? 5}%
+                  </span>
+                </div>
+
+                {/* Progress Bar */}
+                <div className="space-y-1.5">
+                  <div className="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all duration-500 ease-out ${
+                        jobSnapshot?.status === "FAILED"
+                          ? "bg-red-500"
+                          : jobSnapshot?.status === "PARTIAL_FAILED"
+                            ? "bg-amber-500"
+                            : "bg-blue-600"
+                      }`}
+                      style={{ width: `${jobSnapshot?.percent ?? 5}%` }}
+                    />
+                  </div>
+                  <p className="text-xs text-slate-700 flex items-center gap-2">
+                    {isJobRunning && (
+                      <span className="inline-block h-2 w-2 rounded-full bg-blue-600 animate-pulse shrink-0" />
+                    )}
+                    <span>
+                      {jobSnapshot?.progressMessage ||
+                        "Menyiapkan antrean pemrosesan di server..."}
+                    </span>
                   </p>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Mendukung PDF (otomatis dipecah per 15 halaman jika tebal),
-                    JPG, PNG, WebP, XLSX, dan CSV. Bisa menggabungkan banyak
-                    foto atau lampiran kunci jawaban sekaligus.
-                  </p>
-                </label>
+                </div>
 
-                {/* DAFTAR FILE + PENGATUR URUTAN & PERAN */}
-                {uploadItems.length > 0 && (
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-slate-800">
-                        Urutan File ({uploadItems.length} file) — geser naik/turun
-                        jika urutan halaman foto belum sesuai:
-                      </span>
-                      <button
-                        type="button"
-                        disabled={extracting}
-                        onClick={() => setUploadItems([])}
-                        className="text-red-600 hover:underline cursor-pointer disabled:opacity-50"
-                      >
-                        Kosongkan
-                      </button>
-                    </div>
-
-                    <ul className="space-y-1.5">
-                      {uploadItems.map((item, idx) => (
-                        <li
-                          key={item.id}
-                          className="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs"
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="font-mono font-bold text-slate-400 w-5">
-                              {idx + 1}.
-                            </span>
-                            <span className="truncate font-medium text-slate-800">
-                              {item.file.name}
-                            </span>
-                            <span className="text-slate-400 shrink-0">
-                              ({(item.file.size / 1024 / 1024).toFixed(2)} MB)
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <button
-                              type="button"
-                              disabled={extracting}
-                              onClick={() => toggleFileRole(idx)}
-                              title="Klik untuk ganti peran file"
-                              className={`rounded-full px-2.5 py-0.5 font-semibold cursor-pointer ${
-                                item.role === "kunci"
-                                  ? "bg-amber-100 text-amber-800"
-                                  : "bg-blue-100 text-blue-800"
-                              }`}
-                            >
-                              {item.role === "kunci"
-                                ? "Kunci Jawaban"
-                                : "Lembar Soal"}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={extracting || idx === 0}
-                              onClick={() => moveFile(idx, -1)}
-                              className="rounded border border-slate-300 px-1.5 py-0.5 text-slate-600 hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
-                            >
-                              ↑
-                            </button>
-                            <button
-                              type="button"
-                              disabled={
-                                extracting || idx === uploadItems.length - 1
-                              }
-                              onClick={() => moveFile(idx, 1)}
-                              className="rounded border border-slate-300 px-1.5 py-0.5 text-slate-600 hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
-                            >
-                              ↓
-                            </button>
-                            <button
-                              type="button"
-                              disabled={extracting}
-                              onClick={() => removeFile(idx)}
-                              className="text-red-600 hover:underline px-1 cursor-pointer disabled:opacity-30"
-                            >
-                              ✕
-                            </button>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
+                {isJobRunning && (
+                  <div className="rounded-lg bg-blue-50 border border-blue-200 px-3.5 py-2.5 text-xs text-blue-900">
+                    <strong>Aman di-refresh / ditutup:</strong> Pemrosesan
+                    berjalan di latar belakang server (5 halaman per bagian,
+                    hemat RAM). Jika koneksi internet Anda terputus sebentar,
+                    proses di server tetap lanjut.
                   </div>
                 )}
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Catatan Tambahan (opsional)
-                    </label>
-                    <input
-                      type="text"
-                      disabled={extracting}
-                      value={note}
-                      onChange={(e) => setNote(e.target.value)}
-                      placeholder="Contoh: Tryout IPAS Kelas 6 SD, durasi 60 menit, KKM 75"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
-                    />
-                  </div>
-
-                  <label className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      disabled={extracting}
-                      checked={autoCrop}
-                      onChange={(e) => setAutoCrop(e.target.checked)}
-                      className="mt-0.5"
-                    />
-                    <span>
-                      <strong className="text-slate-900">
-                        Potong gambar otomatis (AI)
-                      </strong>
-                      <span className="block text-[11px] text-slate-500">
-                        Matikan untuk mode hemat token (hanya 1 panggilan AI per
-                        bagian PDF, gambar dipotong manual 1-klik di editor).
-                      </span>
-                    </span>
-                  </label>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={extracting || uploadItems.length === 0}
-                  onClick={handleAutoExtract}
-                  className="rounded-lg bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white font-semibold px-6 py-2.5 text-sm cursor-pointer"
-                >
-                  {extracting
-                    ? `Memproses... (${progressPercent}%)`
-                    : "Proses & Ekstrak Soal Otomatis →"}
-                </button>
-
-                {extracting && (
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3">
-                    <div className="flex items-center justify-between gap-2 text-xs font-semibold">
-                      <span className="text-slate-700 flex items-center gap-2">
-                        <span className="inline-block h-2 w-2 rounded-full bg-blue-600 animate-pulse" />
-                        {progressMessage || "Memulai ekstraksi..."}
-                      </span>
-                      <span className="text-blue-700 font-mono shrink-0">
-                        {progressPercent}%
-                      </span>
-                    </div>
-
-                    <div className="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-blue-600 rounded-full transition-all duration-300 ease-out"
-                        style={{ width: `${progressPercent}%` }}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 pt-1">
-                      {EXTRACT_STAGES.map((stage, i) => {
-                        const isDone = progressPercent >= stage.done;
-                        const isActive =
-                          progressPercent >= stage.min && !isDone;
+                {/* Grid Status Per Bagian (Chunk) */}
+                {jobSnapshot && jobSnapshot.chunks.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold text-slate-700">
+                      Status Per Bagian Dokumen:
+                    </p>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                      {jobSnapshot.chunks.map((c) => {
+                        const cls =
+                          c.status === "COMPLETED"
+                            ? "bg-green-50 border-green-300 text-green-900"
+                            : c.status === "PROCESSING"
+                              ? "bg-blue-50 border-blue-400 text-blue-900"
+                              : c.status === "FAILED"
+                                ? "bg-red-50 border-red-300 text-red-900"
+                                : "bg-slate-50 border-slate-200 text-slate-500";
                         return (
                           <div
-                            key={stage.label}
-                            className={`rounded-md px-2 py-1 text-[11px] font-medium text-center border transition ${
-                              isDone
-                                ? "bg-green-50 border-green-200 text-green-700"
-                                : isActive
-                                  ? "bg-blue-50 border-blue-300 text-blue-700 font-semibold"
-                                  : "bg-white border-slate-200 text-slate-400"
-                            }`}
+                            key={c.id}
+                            title={c.errorMessage || c.label}
+                            className={`rounded-lg border px-3 py-2 text-xs ${cls}`}
                           >
-                            {i + 1}. {stage.label}
+                            <div className="flex items-center justify-between gap-1 font-semibold">
+                              <span>{c.label}</span>
+                              <span>
+                                {c.status === "COMPLETED"
+                                  ? "✓"
+                                  : c.status === "PROCESSING"
+                                    ? "⏳"
+                                    : c.status === "FAILED"
+                                      ? "✕"
+                                      : "•"}
+                              </span>
+                            </div>
+                            <p className="text-[11px] opacity-80 mt-0.5 truncate">
+                              {c.status === "COMPLETED"
+                                ? `${c.questionCount} soal`
+                                : c.status === "PROCESSING"
+                                  ? "Sedang dibaca AI..."
+                                  : c.status === "FAILED"
+                                    ? c.errorMessage || "Gagal"
+                                    : "Antre"}
+                            </p>
                           </div>
                         );
                       })}
                     </div>
                   </div>
                 )}
+
+                {jobSnapshot?.errorMessage && (
+                  <div className="rounded-lg bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-800">
+                    {jobSnapshot.errorMessage}
+                  </div>
+                )}
+
+                {/* Tombol Aksi Job */}
+                <div className="flex items-center gap-2.5 flex-wrap pt-2 border-t border-slate-100">
+                  {(jobSnapshot?.status === "PARTIAL_FAILED" ||
+                    jobSnapshot?.status === "FAILED") && (
+                    <button
+                      type="button"
+                      disabled={jobActionBusy}
+                      onClick={handleRetryFailedChunks}
+                      className="rounded-lg bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white px-4 py-2 text-xs font-semibold cursor-pointer"
+                    >
+                      {jobActionBusy
+                        ? "Memulai ulang..."
+                        : "↻ Ulangi Bagian Gagal Saja"}
+                    </button>
+                  )}
+
+                  {jobSnapshot &&
+                    jobSnapshot.completedChunks > 0 &&
+                    (jobSnapshot.status === "PARTIAL_FAILED" ||
+                      jobSnapshot.status === "FAILED") && (
+                      <button
+                        type="button"
+                        disabled={jobActionBusy}
+                        onClick={handleOpenPartialResult}
+                        className="rounded-lg border border-green-600 bg-green-50 hover:bg-green-100 text-green-800 px-4 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                      >
+                        Tetap Buka {jobSnapshot.extractedCount} Soal di Editor →
+                      </button>
+                    )}
+
+                  <button
+                    type="button"
+                    disabled={jobActionBusy}
+                    onClick={handleCancelJob}
+                    className="rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-3.5 py-2 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    {isJobRunning ? "Batalkan Proses" : "Kembali ke Form Upload"}
+                  </button>
+                </div>
               </div>
             ) : (
-              <div className="space-y-4">
-                <p className="text-xs text-slate-500">
-                  Gunakan tab ini jika ingin menempel langsung output JSON dari{" "}
-                  <span className="font-mono">cbt-json-extractor</span>.
-                </p>
-                <textarea
-                  rows={12}
-                  value={rawJson}
-                  onChange={(e) => setRawJson(e.target.value)}
-                  placeholder='Tempel JSON di sini... contoh: { "meta": { ... }, "questions": [ ... ] }'
-                  className="w-full rounded-lg border border-slate-300 p-3 font-mono text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                />
-                <button
-                  type="button"
-                  onClick={handleValidateJson}
-                  className="rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold px-5 py-2.5 text-sm cursor-pointer"
-                >
-                  Validasi &amp; Buka Editor Soal →
-                </button>
-              </div>
+              <>
+                <div className="flex items-center justify-between border-b border-slate-200 flex-wrap gap-2">
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => {
+                        setMode("auto");
+                        setParseErrors([]);
+                      }}
+                      className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition cursor-pointer disabled:opacity-50 ${
+                        mode === "auto"
+                          ? "border-blue-700 text-blue-700"
+                          : "border-transparent text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      Upload PDF / Foto / Excel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => {
+                        setMode("json");
+                        setParseErrors([]);
+                      }}
+                      className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition cursor-pointer disabled:opacity-50 ${
+                        mode === "json"
+                          ? "border-blue-700 text-blue-700"
+                          : "border-transparent text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      Import JSON (Cadangan)
+                    </button>
+                  </div>
+
+                  <a
+                    href="/api/admin/template-excel"
+                    className="mb-2 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-3 py-1.5 text-xs font-semibold"
+                  >
+                    ↓ Download Template Excel (Instan, 0 Token AI)
+                  </a>
+                </div>
+
+                {mode === "auto" ? (
+                  <div className="space-y-4">
+                    <label
+                      className={`block border-2 border-dashed rounded-xl p-8 text-center transition bg-slate-50 ${
+                        isBusy
+                          ? "border-slate-200 opacity-60 cursor-not-allowed"
+                          : "border-slate-300 hover:border-blue-500 cursor-pointer"
+                      }`}
+                    >
+                      <input
+                        type="file"
+                        multiple
+                        disabled={isBusy}
+                        accept=".pdf,.jpg,.jpeg,.png,.webp,.xlsx,.csv,application/pdf,image/jpeg,image/png,image/webp"
+                        onChange={(e) => {
+                          handleAddFiles(e.target.files);
+                          e.target.value = "";
+                        }}
+                        className="hidden"
+                      />
+                      <p className="font-semibold text-slate-800">
+                        Klik untuk memilih PDF (hingga 100 halaman), beberapa
+                        foto lembar soal, atau file Excel
+                      </p>
+                      <p className="text-xs text-slate-500 mt-1">
+                        File akan diproses otomatis di server per 5 halaman
+                        (tahan putus koneksi &amp; bisa dilanjutkan jika ada
+                        bagian gagal). Bisa digabung dengan lampiran Kunci
+                        Jawaban.
+                      </p>
+                    </label>
+
+                    {/* DAFTAR FILE + PENGATUR URUTAN & PERAN */}
+                    {uploadItems.length > 0 && (
+                      <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-semibold text-slate-800">
+                            Urutan File ({uploadItems.length} file) — geser
+                            naik/turun jika urutan halaman foto belum sesuai:
+                          </span>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => setUploadItems([])}
+                            className="text-red-600 hover:underline cursor-pointer disabled:opacity-50"
+                          >
+                            Kosongkan
+                          </button>
+                        </div>
+
+                        <ul className="space-y-1.5">
+                          {uploadItems.map((item, idx) => (
+                            <li
+                              key={item.id}
+                              className="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs"
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="font-mono font-bold text-slate-400 w-5">
+                                  {idx + 1}.
+                                </span>
+                                <span className="truncate font-medium text-slate-800">
+                                  {item.file.name}
+                                </span>
+                                <span className="text-slate-400 shrink-0">
+                                  ({(item.file.size / 1024 / 1024).toFixed(2)}{" "}
+                                  MB)
+                                </span>
+                              </div>
+
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => toggleFileRole(idx)}
+                                  title="Klik untuk ganti peran file"
+                                  className={`rounded-full px-2.5 py-0.5 font-semibold cursor-pointer ${
+                                    item.role === "kunci"
+                                      ? "bg-amber-100 text-amber-800"
+                                      : "bg-blue-100 text-blue-800"
+                                  }`}
+                                >
+                                  {item.role === "kunci"
+                                    ? "Kunci Jawaban"
+                                    : "Lembar Soal"}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy || idx === 0}
+                                  onClick={() => moveFile(idx, -1)}
+                                  className="rounded border border-slate-300 px-1.5 py-0.5 text-slate-600 hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                                >
+                                  ↑
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={
+                                    isBusy || idx === uploadItems.length - 1
+                                  }
+                                  onClick={() => moveFile(idx, 1)}
+                                  className="rounded border border-slate-300 px-1.5 py-0.5 text-slate-600 hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                                >
+                                  ↓
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => removeFile(idx)}
+                                  className="text-red-600 hover:underline px-1 cursor-pointer disabled:opacity-30"
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Catatan Tambahan (opsional)
+                        </label>
+                        <input
+                          type="text"
+                          disabled={isBusy}
+                          value={note}
+                          onChange={(e) => setNote(e.target.value)}
+                          placeholder="Contoh: Tryout IPAS Kelas 6 SD, durasi 60 menit, KKM 75"
+                          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:bg-slate-100"
+                        />
+                      </div>
+
+                      <label className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          disabled={isBusy}
+                          checked={autoCrop}
+                          onChange={(e) => setAutoCrop(e.target.checked)}
+                          className="mt-0.5"
+                        />
+                        <span>
+                          <strong className="text-slate-900">
+                            Potong gambar otomatis (AI)
+                          </strong>
+                          <span className="block text-[11px] text-slate-500">
+                            Matikan jika ingin memotong gambar secara manual
+                            1-klik di editor soal.
+                          </span>
+                        </span>
+                      </label>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={isBusy || uploadItems.length === 0}
+                      onClick={handleAutoExtract}
+                      className="rounded-lg bg-blue-700 hover:bg-blue-800 disabled:opacity-50 text-white font-semibold px-6 py-2.5 text-sm cursor-pointer"
+                    >
+                      {uploading
+                        ? uploadStatusText || "Mengunggah..."
+                        : "Proses & Ekstrak Soal Otomatis →"}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    <p className="text-xs text-slate-500">
+                      Gunakan tab ini jika ingin menempel langsung output JSON
+                      dari{" "}
+                      <span className="font-mono">cbt-json-extractor</span>.
+                    </p>
+                    <textarea
+                      rows={12}
+                      value={rawJson}
+                      onChange={(e) => setRawJson(e.target.value)}
+                      placeholder='Tempel JSON di sini... contoh: { "meta": { ... }, "questions": [ ... ] }'
+                      className="w-full rounded-lg border border-slate-300 p-3 font-mono text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleValidateJson}
+                      className="rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold px-5 py-2.5 text-sm cursor-pointer"
+                    >
+                      Validasi &amp; Buka Editor Soal →
+                    </button>
+                  </div>
+                )}
+              </>
             )}
 
             {parseErrors.length > 0 && (
@@ -660,8 +843,9 @@ export default function ImportClient() {
               setUploadItems([]);
               setPageImages([]);
               setImageMeta([]);
-              setProgressPercent(0);
-              setProgressMessage("");
+              setActiveJobId("");
+              setJobSnapshot(null);
+              syncUrlJobParam(null);
             }}
           />
         )}

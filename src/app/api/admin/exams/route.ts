@@ -72,7 +72,15 @@ export async function POST(request: Request) {
           ),
         },
       },
-      select: { id: true, code: true, status: true },
+      select: {
+        id: true,
+        code: true,
+        status: true,
+        questions: {
+          orderBy: { order: "asc" },
+          select: { id: true, order: true },
+        },
+      },
     });
 
     return NextResponse.json(exam, { status: 201 });

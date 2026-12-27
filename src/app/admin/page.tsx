@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { clearSession, getAdminSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { ensureSqliteWal, prisma } from "@/lib/prisma";
+import { kickImportWorker } from "@/lib/import-worker";
 import AdminDashboardClient from "@/components/admin/AdminDashboardClient";
 
 type PageProps = {
@@ -12,15 +13,47 @@ export default async function AdminDashboardPage({ searchParams }: PageProps) {
   const session = await getAdminSession();
   if (!session) redirect("/admin/login");
 
+  await ensureSqliteWal();
   const resolvedSearch = await searchParams;
 
-  const exams = await prisma.exam.findMany({
-    where: { authorId: session.userId },
-    orderBy: { createdAt: "desc" },
-    include: {
-      _count: { select: { questions: true, attempts: true } },
-    },
-  });
+  const [exams, activeImportJobs] = await Promise.all([
+    prisma.exam.findMany({
+      where: { authorId: session.userId },
+      orderBy: { createdAt: "desc" },
+      include: {
+        _count: { select: { questions: true, attempts: true } },
+      },
+    }),
+    prisma.importJob.findMany({
+      where: {
+        authorId: session.userId,
+        mode: "CREATE_DRAFT",
+        status: {
+          in: ["PENDING", "EXTRACTING_KEY", "PROCESSING", "PARTIAL_FAILED"],
+        },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 3,
+      select: {
+        id: true,
+        status: true,
+        totalPages: true,
+        totalChunks: true,
+        completedChunks: true,
+        failedChunks: true,
+        extractedCount: true,
+        progressMessage: true,
+      },
+    }),
+  ]);
+
+  if (
+    activeImportJobs.some((j) =>
+      ["PENDING", "EXTRACTING_KEY", "PROCESSING"].includes(j.status)
+    )
+  ) {
+    kickImportWorker();
+  }
 
   async function handleLogout() {
     "use server";
@@ -55,7 +88,40 @@ export default async function AdminDashboardPage({ searchParams }: PageProps) {
         </div>
       </header>
 
-      <section className="max-w-5xl mx-auto p-6">
+      <section className="max-w-5xl mx-auto p-6 space-y-4">
+        {activeImportJobs.length > 0 && (
+          <div className="space-y-2">
+            {activeImportJobs.map((job) => (
+              <div
+                key={job.id}
+                className={`rounded-xl border px-4 py-3 flex items-center justify-between flex-wrap gap-3 ${
+                  job.status === "PARTIAL_FAILED"
+                    ? "bg-amber-50 border-amber-300 text-amber-950"
+                    : "bg-blue-50 border-blue-200 text-blue-950"
+                }`}
+              >
+                <div className="text-xs space-y-0.5">
+                  <p className="font-bold">
+                    {job.status === "PARTIAL_FAILED"
+                      ? `Impor Soal Sebagian Gagal (${job.completedChunks}/${job.totalChunks} bagian)`
+                      : `Impor Soal Sedang Berjalan di Server (${job.completedChunks}/${job.totalChunks} bagian)`}
+                  </p>
+                  <p className="opacity-85">
+                    {job.totalPages > 0 ? `${job.totalPages} halaman • ` : ""}
+                    {job.extractedCount} soal terbaca — {job.progressMessage}
+                  </p>
+                </div>
+                <Link
+                  href={`/admin/import?job=${encodeURIComponent(job.id)}`}
+                  className="rounded-lg bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-1.5 text-xs font-semibold shrink-0"
+                >
+                  Lihat Progres →
+                </Link>
+              </div>
+            ))}
+          </div>
+        )}
+
         <AdminDashboardClient
           justPublishedCode={resolvedSearch.published ?? ""}
           initialExams={exams.map((e) => ({

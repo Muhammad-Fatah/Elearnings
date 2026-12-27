@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { QuestionType } from "@/lib/exam-schema";
 import { OPTION_LETTERS } from "@/lib/question-utils";
 import QuestionContent from "@/components/QuestionContent";
@@ -119,14 +126,65 @@ function shuffleIds(ids: string[]): string[] {
   return copy;
 }
 
+const STORAGE_CHANGE_EVENT = "cbt-session-storage-change";
+
+function subscribeToSessionStorage(onStoreChange: () => void) {
+  window.addEventListener("storage", onStoreChange);
+  window.addEventListener(STORAGE_CHANGE_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener("storage", onStoreChange);
+    window.removeEventListener(STORAGE_CHANGE_EVENT, onStoreChange);
+  };
+}
+
+function getServerStorageSnapshot(): string | null {
+  return null;
+}
+
+function parseSavedSession(raw: string | null): SavedSession | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as SavedSession;
+    if (parsed?.attemptId && parsed?.studentName) {
+      return parsed;
+    }
+  } catch {
+    // Abaikan storage rusak
+  }
+  return null;
+}
+
 export default function ExamRunnerClient({ exam }: { exam: PublicExamMeta }) {
   const storageKey = `cbt-session-${exam.code}`;
 
+  const getClientStorageSnapshot = useCallback(() => {
+    try {
+      return window.localStorage.getItem(storageKey);
+    } catch {
+      return null;
+    }
+  }, [storageKey]);
+
+  const rawSavedSession = useSyncExternalStore(
+    subscribeToSessionStorage,
+    getClientStorageSnapshot,
+    getServerStorageSnapshot
+  );
+
+  const savedSession = useMemo(
+    () => parseSavedSession(rawSavedSession),
+    [rawSavedSession]
+  );
+
   const [phase, setPhase] = useState<"lobby" | "running" | "result">("lobby");
-  const [studentName, setStudentName] = useState("");
-  const [participantNo, setParticipantNo] = useState("");
+  const [studentNameDraft, setStudentNameDraft] = useState<string | null>(null);
+  const [participantNoDraft, setParticipantNoDraft] = useState<string | null>(
+    null
+  );
+  const studentName = studentNameDraft ?? savedSession?.studentName ?? "";
+  const participantNo = participantNoDraft ?? savedSession?.participantNo ?? "";
+
   const [shuffleEnabled, setShuffleEnabled] = useState(exam.allowShuffle);
-  const [savedSession, setSavedSession] = useState<SavedSession | null>(null);
 
   const [starting, setStarting] = useState(false);
   const [lobbyError, setLobbyError] = useState("");
@@ -160,22 +218,17 @@ export default function ExamRunnerClient({ exam }: { exam: PublicExamMeta }) {
   );
 
   const autoSubmittedRef = useRef(false);
+  const submittingRef = useRef(false);
+  const answersRef = useRef<AnswerMap>(answers);
+  const tabSwitchCountRef = useRef<number>(tabSwitchCount);
 
-  // Baca sesi tersimpan di localStorage saat komponen dimuat
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(storageKey);
-      if (!raw) return;
-      const parsed = JSON.parse(raw) as SavedSession;
-      if (parsed?.attemptId && parsed?.studentName) {
-        setSavedSession(parsed);
-        setStudentName(parsed.studentName);
-        setParticipantNo(parsed.participantNo || "");
-      }
-    } catch {
-      // Abaikan storage rusak
-    }
-  }, [storageKey]);
+    answersRef.current = answers;
+  }, [answers]);
+
+  useEffect(() => {
+    tabSwitchCountRef.current = tabSwitchCount;
+  }, [tabSwitchCount]);
 
   // Auto-save sesi ke localStorage saat ujian berlangsung
   useEffect(() => {
@@ -192,6 +245,7 @@ export default function ExamRunnerClient({ exam }: { exam: PublicExamMeta }) {
         tabSwitchCount,
       };
       window.localStorage.setItem(storageKey, JSON.stringify(payload));
+      window.dispatchEvent(new Event(STORAGE_CHANGE_EVENT));
     } catch {
       // Abaikan quota storage
     }
@@ -222,8 +276,18 @@ export default function ExamRunnerClient({ exam }: { exam: PublicExamMeta }) {
       document.removeEventListener("visibilitychange", handleVisibility);
   }, [phase]);
 
+  const clearSavedSessionStorage = useCallback(() => {
+    try {
+      window.localStorage.removeItem(storageKey);
+      window.dispatchEvent(new Event(STORAGE_CHANGE_EVENT));
+    } catch {
+      // Abaikan
+    }
+  }, [storageKey]);
+
   const submitExam = useCallback(async () => {
-    if (!attemptId || submitting) return;
+    if (!attemptId || submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setSubmitError("");
     setShowConfirmSubmit(false);
@@ -234,8 +298,8 @@ export default function ExamRunnerClient({ exam }: { exam: PublicExamMeta }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           attemptId,
-          answers,
-          tabSwitchCount,
+          answers: answersRef.current,
+          tabSwitchCount: tabSwitchCountRef.current,
         }),
       });
       const data = await res.json();
@@ -245,21 +309,17 @@ export default function ExamRunnerClient({ exam }: { exam: PublicExamMeta }) {
         return;
       }
 
-      try {
-        window.localStorage.removeItem(storageKey);
-      } catch {
-        // Abaikan
-      }
-      setSavedSession(null);
+      clearSavedSessionStorage();
       setResult(data as SubmitResult);
       setPhase("result");
     } catch {
       setSubmitError("Gagal terhubung ke server. Coba klik kirim lagi.");
       autoSubmittedRef.current = false;
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
-  }, [attemptId, submitting, exam.code, answers, tabSwitchCount, storageKey]);
+  }, [attemptId, exam.code, clearSavedSessionStorage]);
 
   // Tick timer berbasis waktu server + auto-submit saat habis
   useEffect(() => {
@@ -308,6 +368,9 @@ export default function ExamRunnerClient({ exam }: { exam: PublicExamMeta }) {
       });
       const data = await res.json();
       if (!res.ok) {
+        if (data.expired) {
+          clearSavedSessionStorage();
+        }
         setLobbyError(data.error || "Gagal memulai ujian.");
         return;
       }
@@ -353,8 +416,8 @@ export default function ExamRunnerClient({ exam }: { exam: PublicExamMeta }) {
       const serverNowMs = new Date(data.serverNow).getTime();
       const targetExpiresMs = new Date(data.expiresAt).getTime();
 
-      setStudentName(data.studentName);
-      setParticipantNo(data.participantNo);
+      setStudentNameDraft(data.studentName);
+      setParticipantNoDraft(data.participantNo);
       setAttemptId(data.attemptId);
       setQuestions(orderedQuestions);
       setClockOffsetMs(serverNowMs - Date.now());
@@ -491,7 +554,7 @@ export default function ExamRunnerClient({ exam }: { exam: PublicExamMeta }) {
                 <input
                   type="text"
                   value={studentName}
-                  onChange={(e) => setStudentName(e.target.value)}
+                  onChange={(e) => setStudentNameDraft(e.target.value)}
                   placeholder="Contoh: Budi Santoso"
                   className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
@@ -504,7 +567,7 @@ export default function ExamRunnerClient({ exam }: { exam: PublicExamMeta }) {
                 <input
                   type="text"
                   value={participantNo}
-                  onChange={(e) => setParticipantNo(e.target.value)}
+                  onChange={(e) => setParticipantNoDraft(e.target.value)}
                   placeholder="Contoh: 6A-14 atau 2026001"
                   className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 />
@@ -582,6 +645,7 @@ export default function ExamRunnerClient({ exam }: { exam: PublicExamMeta }) {
                 type="button"
                 onClick={() => {
                   setResult(null);
+                  setReviewFilter("all");
                   setPhase("lobby");
                 }}
                 className="rounded-lg bg-blue-600 hover:bg-blue-700 px-4 py-2 text-xs font-semibold cursor-pointer"
@@ -1142,10 +1206,10 @@ export default function ExamRunnerClient({ exam }: { exam: PublicExamMeta }) {
                     } ${fontSizeClass}`}
                   >
                     <span
-                      className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-${
+                      className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center ${
                         currentQ.questionType === "MULTIPLE_CHOICE"
-                          ? "md"
-                          : "full"
+                          ? "rounded-md"
+                          : "rounded-full"
                       } text-xs font-bold border ${
                         isSelected
                           ? "bg-blue-700 border-blue-700 text-white"

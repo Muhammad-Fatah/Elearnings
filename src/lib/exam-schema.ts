@@ -10,6 +10,7 @@ export type QuestionType = z.infer<typeof questionTypeSchema>;
 
 export const questionInputSchema = z
   .object({
+    id: z.string().trim().min(1).optional(),
     questionType: questionTypeSchema.default("SINGLE_CHOICE"),
     topic: z.string().trim().min(1).default("Umum"),
     text: z.string().trim().min(1, "Teks pertanyaan tidak boleh kosong"),

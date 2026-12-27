@@ -48,6 +48,11 @@ export async function POST(request: Request, context: RouteContext) {
     );
   }
 
+  const nowMs = Date.now();
+  const durationMs = exam.durationMinutes * 60 * 1000;
+  const isExpired = (startedAt: Date) =>
+    nowMs >= startedAt.getTime() + durationMs;
+
   let attempt = null;
 
   // 1. Coba pulihkan sesi yang masih berjalan jika ada attemptId tersimpan
@@ -56,10 +61,33 @@ export async function POST(request: Request, context: RouteContext) {
       where: {
         id: resumeAttemptId,
         examId: exam.id,
-        submittedAt: null,
       },
     });
-    if (existing) attempt = existing;
+    if (existing) {
+      if (existing.submittedAt !== null) {
+        if (exam.mode === "EXAM") {
+          return NextResponse.json(
+            {
+              error:
+                "Sesi ujian ini sudah selesai dikumpulkan. Mode Ujian hanya mengizinkan 1 kali pengerjaan.",
+              expired: true,
+            },
+            { status: 409 }
+          );
+        }
+      } else if (isExpired(existing.startedAt)) {
+        return NextResponse.json(
+          {
+            error:
+              "Waktu pengerjaan sesi sebelumnya telah habis. Silakan mulai sesi baru atau hubungi pengajar.",
+            expired: true,
+          },
+          { status: 410 }
+        );
+      } else {
+        attempt = existing;
+      }
+    }
   }
 
   // 2. Aturan Mode Ujian (1x kirim per nomor peserta)
@@ -70,6 +98,8 @@ export async function POST(request: Request, context: RouteContext) {
     });
 
     const normNo = participantNo.toLowerCase();
+    const normName = studentName.toLowerCase();
+
     const matchedSubmitted = previousAttempts.find(
       (a) =>
         a.participantNo.trim().toLowerCase() === normNo &&
@@ -91,6 +121,27 @@ export async function POST(request: Request, context: RouteContext) {
         a.submittedAt === null
     );
     if (matchedOngoing) {
+      if (matchedOngoing.studentName.trim().toLowerCase() !== normName) {
+        return NextResponse.json(
+          {
+            error:
+              "Nomor peserta ini sedang aktif digunakan oleh peserta lain. Pastikan nama lengkap sesuai atau hubungi pengajar.",
+          },
+          { status: 409 }
+        );
+      }
+
+      if (isExpired(matchedOngoing.startedAt)) {
+        return NextResponse.json(
+          {
+            error:
+              "Waktu pengerjaan untuk nomor peserta ini telah habis. Hubungi pengajar jika memerlukan sesi ulang.",
+            expired: true,
+          },
+          { status: 410 }
+        );
+      }
+
       attempt = matchedOngoing;
     }
   }
@@ -106,9 +157,8 @@ export async function POST(request: Request, context: RouteContext) {
     });
   }
 
-  const nowMs = Date.now();
   const startedAtMs = attempt.startedAt.getTime();
-  const expiresAtMs = startedAtMs + exam.durationMinutes * 60 * 1000;
+  const expiresAtMs = startedAtMs + durationMs;
 
   // Sanitasi soal: TIDAK mengirim answerIndex, answerKeyJson, ataupun explanation
   const sanitizedQuestions = exam.questions.map((row) => {

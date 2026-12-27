@@ -3,6 +3,7 @@ import type { QuestionInput, QuestionType } from "@/lib/exam-schema";
 export const OPTION_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
 
 export interface DbQuestionRow {
+  id?: string;
   questionType: string;
   topic: string;
   text: string;
@@ -149,6 +150,7 @@ export function hydrateQuestionFromDb(row: DbQuestionRow): QuestionInput {
   }
 
   return {
+    ...(row.id ? { id: row.id } : {}),
     questionType: qType,
     topic: row.topic || "Umum",
     text: row.text,
