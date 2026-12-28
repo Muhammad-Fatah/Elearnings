@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { clearSession, getAdminSession } from "@/lib/auth";
+import {
+  buildLoginRedirectUrl,
+  clearSession,
+  getAdminSession,
+} from "@/lib/auth";
 import { ensureSqliteWal, prisma } from "@/lib/prisma";
 import { kickImportWorker } from "@/lib/import-worker";
 import AdminDashboardClient from "@/components/admin/AdminDashboardClient";
@@ -11,7 +15,7 @@ type PageProps = {
 
 export default async function AdminDashboardPage({ searchParams }: PageProps) {
   const session = await getAdminSession();
-  if (!session) redirect("/admin/login");
+  if (!session) redirect(buildLoginRedirectUrl("/admin"));
 
   await ensureSqliteWal();
   const resolvedSearch = await searchParams;
@@ -66,16 +70,41 @@ export default async function AdminDashboardPage({ searchParams }: PageProps) {
       <header className="bg-slate-900 text-white px-6 py-4 flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="font-bold text-lg">Dashboard Pengajar — Elearnings</h1>
-          <p className="text-xs text-slate-300">
-            Masuk sebagai {session.name} ({session.email})
+          <p className="text-xs text-slate-300 flex items-center gap-2 flex-wrap">
+            <span>
+              Masuk sebagai {session.name} ({session.email})
+            </span>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+                session.role === "ADMIN"
+                  ? "bg-purple-500/20 text-purple-200 border border-purple-400/30"
+                  : "bg-blue-500/20 text-blue-200 border border-blue-400/30"
+              }`}
+            >
+              {session.role === "ADMIN" ? "Admin" : "Pengajar"}
+            </span>
           </p>
         </div>
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           <Link
             href="/"
             className="rounded-lg border border-slate-700 hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200"
           >
             Beranda Peserta
+          </Link>
+          {session.role === "ADMIN" && (
+            <Link
+              href="/admin/users"
+              className="rounded-lg border border-slate-700 hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200"
+            >
+              Kelola Pengajar
+            </Link>
+          )}
+          <Link
+            href="/admin/account"
+            className="rounded-lg border border-slate-700 hover:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200"
+          >
+            Akun
           </Link>
           <Link
             href="/admin/import"

@@ -12,6 +12,8 @@ async function main() {
     create: {
       email: "admin@cbt.local",
       name: "Admin CBT",
+      role: "ADMIN",
+      isActive: true,
       passwordHash,
     },
   });

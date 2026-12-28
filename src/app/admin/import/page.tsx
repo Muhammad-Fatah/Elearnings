@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getAdminSession } from "@/lib/auth";
+import { buildLoginRedirectUrl, getAdminSession } from "@/lib/auth";
 import ImportClient from "./ImportClient";
 
 type PageProps = {
@@ -7,14 +7,19 @@ type PageProps = {
 };
 
 export default async function AdminImportPage({ searchParams }: PageProps) {
-  const session = await getAdminSession();
-  if (!session) redirect("/admin/login");
-
   const resolved = await searchParams;
   const initialJobId =
     typeof resolved.job === "string" && resolved.job.trim()
       ? resolved.job.trim()
       : "";
+
+  const session = await getAdminSession();
+  if (!session) {
+    const nextPath = initialJobId
+      ? `/admin/import?job=${encodeURIComponent(initialJobId)}`
+      : "/admin/import";
+    redirect(buildLoginRedirectUrl(nextPath));
+  }
 
   return <ImportClient initialJobId={initialJobId} />;
 }

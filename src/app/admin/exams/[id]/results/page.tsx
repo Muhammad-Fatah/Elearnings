@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { getAdminSession } from "@/lib/auth";
+import { buildLoginRedirectUrl, getAdminSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import {
   evaluateQuestionAnswer,
@@ -18,10 +18,9 @@ const TYPE_SHORT: Record<string, string> = {
 };
 
 export default async function ExamResultsPage({ params }: PageProps) {
-  const session = await getAdminSession();
-  if (!session) redirect("/admin/login");
-
   const { id } = await params;
+  const session = await getAdminSession();
+  if (!session) redirect(buildLoginRedirectUrl(`/admin/exams/${id}/results`));
   const exam = await prisma.exam.findFirst({
     where: { id, authorId: session.userId },
     include: {
