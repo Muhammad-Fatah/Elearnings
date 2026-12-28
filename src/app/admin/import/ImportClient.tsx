@@ -5,6 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import { examImportSchema, type ExamImportPayload } from "@/lib/exam-schema";
 import { compressImageIfNeeded } from "@/lib/client-image-compress";
 import ExamEditor, { type ImageMetaItem } from "@/components/admin/ExamEditor";
+import AiQuestionGeneratorPanel, {
+  type ReferenceExamOption,
+} from "@/components/admin/AiQuestionGeneratorPanel";
 
 type UploadItem = {
   id: string;
@@ -60,10 +63,16 @@ type ImportJobSnapshot = {
 
 interface Props {
   initialJobId?: string;
+  initialMode?: "auto" | "ai" | "json";
+  referenceExams?: ReferenceExamOption[];
 }
 
-export default function ImportClient({ initialJobId = "" }: Props) {
-  const [mode, setMode] = useState<"auto" | "json">("auto");
+export default function ImportClient({
+  initialJobId = "",
+  initialMode = "auto",
+  referenceExams = [],
+}: Props) {
+  const [mode, setMode] = useState<"auto" | "ai" | "json">(initialMode);
 
   // State Mode Otomatis (Async Job Queue)
   const [uploadItems, setUploadItems] = useState<UploadItem[]>([]);
@@ -409,8 +418,8 @@ export default function ImportClient({ initialJobId = "" }: Props) {
         <div>
           <h1 className="font-bold text-lg">Buat Paket Ujian Baru</h1>
           <p className="text-xs text-slate-300">
-            Mendukung PDF hingga 100 halaman, rangkaian foto soal, dan Excel —
-            diproses bertahap di server dengan penegakan kunci jawaban otomatis.
+            Unggah PDF/foto/Excel, buat soal otomatis dengan AI (berbasis topik
+            atau acuan paket tersimpan), atau impor JSON.
           </p>
         </div>
         <Link
@@ -597,7 +606,7 @@ export default function ImportClient({ initialJobId = "" }: Props) {
             ) : (
               <>
                 <div className="flex items-center justify-between border-b border-slate-200 flex-wrap gap-2">
-                  <div className="flex gap-2">
+                  <div className="flex gap-2 flex-wrap">
                     <button
                       type="button"
                       disabled={isBusy}
@@ -617,6 +626,24 @@ export default function ImportClient({ initialJobId = "" }: Props) {
                       type="button"
                       disabled={isBusy}
                       onClick={() => {
+                        setMode("ai");
+                        setParseErrors([]);
+                      }}
+                      className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5 ${
+                        mode === "ai"
+                          ? "border-indigo-700 text-indigo-700"
+                          : "border-transparent text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      <span>Buat Soal Otomatis (AI)</span>
+                      <span className="rounded-full bg-indigo-100 text-indigo-800 px-1.5 py-0.5 text-[10px] font-bold">
+                        Baru
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => {
                         setMode("json");
                         setParseErrors([]);
                       }}
@@ -630,15 +657,36 @@ export default function ImportClient({ initialJobId = "" }: Props) {
                     </button>
                   </div>
 
-                  <a
-                    href="/api/admin/template-excel"
-                    className="mb-2 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-3 py-1.5 text-xs font-semibold"
-                  >
-                    ↓ Download Template Excel (Instan, 0 Token AI)
-                  </a>
+                  {mode === "auto" && (
+                    <a
+                      href="/api/admin/template-excel"
+                      className="mb-2 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-3 py-1.5 text-xs font-semibold"
+                    >
+                      ↓ Download Template Excel (Instan, 0 Token AI)
+                    </a>
+                  )}
                 </div>
 
-                {mode === "auto" ? (
+                {mode === "ai" ? (
+                  <AiQuestionGeneratorPanel
+                    referenceExams={referenceExams}
+                    disabled={isBusy}
+                    onGenerated={({ data, draftExamId: newId, draftCode: newCode }) => {
+                      setParseErrors([]);
+                      setDraft(data);
+                      setDraftExamId(newId);
+                      setDraftCode(newCode ?? "");
+                      setPageImages([]);
+                      setImageMeta(
+                        data.questions.map(() => ({
+                          page: 0,
+                          box: [],
+                          parts: [],
+                        }))
+                      );
+                    }}
+                  />
+                ) : mode === "auto" ? (
                   <div className="space-y-4">
                     <label
                       className={`block border-2 border-dashed rounded-xl p-8 text-center transition bg-slate-50 ${

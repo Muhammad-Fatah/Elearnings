@@ -11,6 +11,7 @@ import { getQuestionImages, OPTION_LETTERS } from "@/lib/question-utils";
 import { formatDisplayAnswerKey } from "@/lib/answer-key-utils";
 import { compressImageIfNeeded } from "@/lib/client-image-compress";
 import ImageCropModal from "@/components/admin/ImageCropModal";
+import AiAppendQuestionsModal from "@/components/admin/AiAppendQuestionsModal";
 import QuestionContent from "@/components/QuestionContent";
 
 export type ImageMetaPart = { page: number; box: number[] };
@@ -102,8 +103,9 @@ export default function ExamEditor({
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [hasUnsavedChanges]);
 
-  // Modal Tambah Soal dari File
+  // Modal Tambah Soal dari File & AI
   const [showAppendModal, setShowAppendModal] = useState(false);
+  const [showAiAppendModal, setShowAiAppendModal] = useState(false);
   const [appendFiles, setAppendFiles] = useState<
     Array<{ file: File; role: "soal" | "kunci" }>
   >([]);
@@ -1342,6 +1344,13 @@ export default function ExamEditor({
           >
             + Tambah Soal dari File (PDF/Foto/Excel)
           </button>
+          <button
+            type="button"
+            onClick={() => setShowAiAppendModal(true)}
+            className="rounded-lg border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 px-3.5 py-2 text-xs font-semibold text-indigo-800 cursor-pointer"
+          >
+            + Tambah Soal dengan AI
+          </button>
         </div>
 
         <div className="flex items-center gap-2">
@@ -1539,6 +1548,26 @@ export default function ExamEditor({
           </div>
         </div>
       )}
+      <AiAppendQuestionsModal
+        open={showAiAppendModal}
+        onClose={() => setShowAiAppendModal(false)}
+        meta={draft.meta}
+        existingQuestions={draft.questions}
+        onAppendQuestions={(newQuestions) => {
+          setHasUnsavedChanges(true);
+          setDraft((prev) => ({
+            ...prev,
+            questions: [...prev.questions, ...newQuestions],
+          }));
+          setImageMeta((prev) => [
+            ...prev,
+            ...newQuestions.map(() => ({ page: 0, box: [], parts: [] })),
+          ]);
+          setSaveMessage(
+            `${newQuestions.length} soal baru dari AI berhasil digabungkan. Jangan lupa klik Simpan Draf / Publikasikan.`
+          );
+        }}
+      />
     </div>
   );
 }
